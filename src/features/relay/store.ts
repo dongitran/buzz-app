@@ -4757,11 +4757,14 @@ export function createChannelStore(
   ): DirectoryChannel | undefined {
     const name = openMetadata(event) && metadataName(event);
     if (!name) return undefined;
-    const type = tag(event, "t");
+    // A Solo chat is a stream by its tag, but not a channel to browse.
+    const type = soloChannelMetadata(event) ? "solo" : tag(event, "t");
     return Object.freeze({
       id,
       name,
-      ...(type === "stream" || type === "forum" ? { channelType: type } : {}),
+      ...(type === "stream" || type === "forum" || type === "solo"
+        ? { channelType: type }
+        : {}),
       ...(tag(event, "about") ? { description: tag(event, "about") } : {}),
       ...(hasTag(event, "archived", "true") ? { archived: true as const } : {}),
     });

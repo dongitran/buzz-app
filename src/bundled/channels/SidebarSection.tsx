@@ -33,6 +33,7 @@ import {
   ArrowUpIcon,
   CaretDownIcon,
   DotsThreeIcon,
+  ListSearchIcon,
   PlusIcon,
   TrashIcon,
 } from "../../shared/design-system/icons";
@@ -80,6 +81,7 @@ export function SidebarSection({
   headerNotice,
   hideMoreActions = false,
   createChannel,
+  browseChannels,
   createSection,
   newMessage,
   sort,
@@ -134,6 +136,8 @@ export function SidebarSection({
   createChannel?:
     | { available: boolean; open: (trigger: HTMLButtonElement) => void }
     | undefined;
+  /** Offered where the relay can list the channels there are to join. */
+  browseChannels?: ((trigger: HTMLButtonElement) => void) | undefined;
   newMessage?: (() => void) | undefined;
   createSection?:
     | { available: boolean; open: (trigger: HTMLButtonElement) => void }
@@ -514,6 +518,15 @@ export function SidebarSection({
             </p>
           )}
         </Dialog>
+      )}
+      {browseChannels && (
+        <IconButton
+          size="compact"
+          aria-label="Browse channels"
+          title="Browse channels"
+          onClick={(event) => browseChannels(event.currentTarget)}
+          icon={<ListSearchIcon size={15} />}
+        />
       )}
       {createChannel && (
         <IconButton
