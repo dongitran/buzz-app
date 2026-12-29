@@ -26,6 +26,11 @@ Record formats shared with the development broker are imported from
 
 ## Serving it
 
+A push to `master` publishes the build as the container image
+`ghcr.io/<owner>/buzz-web`: the files of `dist-web/` under `/site`, and a
+`version.json` naming the commit they come from
+(`.github/workflows/master-ci.yml`).
+
 Serve `dist-web/` over HTTPS at the root of its own origin:
 
 - `index.html` and `buzz-sw.js` with `Cache-Control: no-cache`, so a reload gets
