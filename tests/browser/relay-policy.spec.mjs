@@ -41,7 +41,7 @@ test("restores the pin before connecting and rejects a forbidden join and pinned
   });
   await expect(
     picker.getByRole("button", {
-      name: "Switch to primary",
+      name: "Switch to Primary",
       exact: true,
     }),
   ).toHaveAttribute("aria-current", "true");
@@ -61,7 +61,7 @@ test("restores the pin before connecting and rejects a forbidden join and pinned
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await switcher.click();
   await picker
-    .getByRole("button", { name: "Switch to primary", exact: true })
+    .getByRole("button", { name: "Switch to Primary", exact: true })
     .click({ button: "right" });
   await page
     .getByRole("menuitem", { name: "Leave community", exact: true })
