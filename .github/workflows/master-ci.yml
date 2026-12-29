@@ -1,0 +1,99 @@
+# Checks pull requests into `master` and what lands there. `main` stays a plain
+# copy of upstream, so this file lives on `master` only, under a name upstream is
+# unlikely to take. Upstream's own workflows are switched off in the repository
+# settings; its setup action and pinned versions are reused.
+name: Master CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: master-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Checks, frontend build and integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Lint and types
+        run: ./bin/pnpm check
+      - name: Frontend build
+        run: ./bin/pnpm exec vite build
+      # The two left out build the Rust plugin CLI first.
+      - name: Pure-Node integration tests
+        run: |
+          files=()
+          for f in tests/integration/*.test.mjs; do
+            case "$f" in
+              tests/integration/plugin-cli.test.mjs|tests/integration/plugin-manager-lock.test.mjs) ;;
+              *) files+=("$f") ;;
+            esac
+          done
+          test "${#files[@]}" -gt 0
+          ./bin/node --test "${files[@]}"
+
+  unit:
+    name: Unit tests (${{ matrix.shard }}/8)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Vitest shard
+        env:
+          # Bound contention between suites that sign and verify large fixtures.
+          BUZZ_TEST_WORKERS: "2"
+        run: ./bin/pnpm exec vitest run --shard=${{ matrix.shard }}/8
+
+  web:
+    name: Web build and journeys
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Keep in step with ci.yml: the setup action fails when the image no longer
+    # matches the installed Playwright.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+      options: --init --ipc=host
+    defaults:
+      run:
+        shell: bash
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Trust this container workspace
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      # The steps below wait for the web build to reach this branch.
+      - name: Note a branch without the web build
+        if: hashFiles('vite.web.config.ts') == ''
+        run: echo "::notice::No vite.web.config.ts on this branch, so the web build and journeys are skipped."
+      - uses: ./.github/actions/setup
+        if: hashFiles('vite.web.config.ts') != ''
+        with:
+          browsers: "true"
+      - name: Web build
+        if: hashFiles('vite.web.config.ts') != ''
+        run: ./bin/pnpm web:build
+      - name: Web journeys
+        if: hashFiles('vite.web.config.ts') != ''
+        run: ./bin/pnpm test:browser web-app.spec.mjs --project chromium --project webkit --no-deps
