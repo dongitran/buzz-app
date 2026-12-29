@@ -140,6 +140,9 @@ if that desktop app is up and running.
   choose **See all** to browse them in the sidebar. Opening a conversation keeps
   that card's list open. Use **Back** or press **Escape** in the list to return
   to the main sidebar.
+- **Browse channels**: the button beside **+** on the **Team** card lists the
+  community's public channels, the ones you haven't joined first. **Join** adds
+  one to your sidebar; choosing a channel's name reads it without joining.
 - **Threads and tabs**: threads, Canvas, profiles and link panels open by default
   as a sheet over the conversation's message box; Back or **X** closes it (on a
   plugin page with its own conversation, only **X** does: Back leaves the page). **Move to

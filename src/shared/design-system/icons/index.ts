@@ -306,6 +306,8 @@ import TablerGripVerticalIcon from "@tabler/icons-react/dist/esm/icons/IconGripV
 export const GripVerticalIcon = defineIcon("tabler", TablerGripVerticalIcon);
 import TablerPinFilledIcon from "@tabler/icons-react/dist/esm/icons/IconPinnedFilled.mjs";
 export const PinFilledIcon = defineIcon("tabler", TablerPinFilledIcon);
+import TablerListSearchIcon from "@tabler/icons-react/dist/esm/icons/IconListSearch.mjs";
+export const ListSearchIcon = defineIcon("tabler", TablerListSearchIcon);
 import TablerPlusIcon from "@tabler/icons-react/dist/esm/icons/IconPlus.mjs";
 export const PlusIcon = defineIcon("tabler", TablerPlusIcon);
 import TablerPresentationIcon from "@tabler/icons-react/dist/esm/icons/IconPresentation.mjs";

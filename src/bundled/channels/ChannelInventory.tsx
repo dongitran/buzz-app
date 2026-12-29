@@ -4,6 +4,7 @@ import {
   workspaceMessageTarget,
 } from "../../features/channel-navigation/new-message-route";
 import { WorkspaceNewMenu } from "./WorkspaceNewMenu";
+import { BrowseChannelsDialog } from "./BrowseChannelsDialog";
 import { IconButton } from "../../shared/design-system/ui/IconButton";
 import { SoloRegionCard, visibleSoloRegions } from "./SoloRegions";
 import type { ChatIcon, ChatMenu } from "../../features/conversation/service";
@@ -1275,6 +1276,8 @@ export function ChannelInventory({
   };
   const [createChannelOpen, setCreateChannelOpen] = useState(false);
   const createChannelTrigger = useRef<HTMLButtonElement>(null);
+  const [browsingChannels, setBrowsingChannels] = useState(false);
+  const browseChannelsTrigger = useRef<HTMLButtonElement>(null);
   // The card Create channel was opened from, kept while the dialog is open.
   const [createChannelSection, setCreateChannelSection] = useState<string>();
   const removedRowFocus = useRef<
@@ -1423,6 +1426,13 @@ export function ChannelInventory({
       });
     },
     [navigator, relay, queries, scope, viewer],
+  );
+  const openBrowsedChannel = useCallback(
+    (id: string) => {
+      setBrowsingChannels(false);
+      select(id);
+    },
+    [select],
   );
   const openActivityMessage = useCallback(
     (
@@ -2976,6 +2986,10 @@ export function ChannelInventory({
           ),
         );
     },
+    browseChannels: (trigger) => {
+      browseChannelsTrigger.current = trigger;
+      setBrowsingChannels(true);
+    },
     createChannel: (trigger) => {
       createChannelTrigger.current = trigger;
       setCreateChannelSection("channels");
@@ -3075,6 +3089,7 @@ export function ChannelInventory({
       rowSortModifiers,
       savedSortModifiers,
       channelAvailable: queries.channelCreation.available,
+      browseAvailable: !!queries.channels.readDirectory && !cached,
       dmAvailable: queries.directMessages.available,
       // Contributed items need a Solo binding, which a cached or offline
       // connection lacks; the host's own items stay.
@@ -3732,6 +3747,13 @@ export function ChannelInventory({
             }}
           />
         )}
+        <BrowseChannelsDialog
+          open={browsingChannels}
+          onOpenChange={setBrowsingChannels}
+          session={queries}
+          onOpen={openBrowsedChannel}
+          finalFocus={browseChannelsTrigger}
+        />
         <CreateChannelDialog
           open={createChannelOpen}
           onOpenChange={setCreateChannelOpen}
@@ -3913,6 +3935,7 @@ type TeamCardHost = {
   openDraft(key: string, id: string): void;
   newMessage(): void;
   createChannel(trigger: HTMLButtonElement): void;
+  browseChannels(trigger: HTMLButtonElement): void;
   createSection(trigger: HTMLButtonElement): void;
   setFilter(
     key: string,
@@ -3998,6 +4021,7 @@ const TeamSectionCard = memo(function TeamSectionCard({
   rowSortModifiers,
   savedSortModifiers,
   channelAvailable,
+  browseAvailable,
   dmAvailable,
   createItems,
   sectionCreationWritable,
@@ -4064,6 +4088,8 @@ const TeamSectionCard = memo(function TeamSectionCard({
   rowSortModifiers: ReturnType<typeof sidebarRowSortModifiers>;
   savedSortModifiers: ReturnType<typeof useSidebarSortModifiers>;
   channelAvailable: boolean;
+  /** The relay can list the channels there are to join. */
+  browseAvailable: boolean;
   dmAvailable: boolean;
   createItems: readonly RegisteredCreateAction[] | undefined;
   sectionCreationWritable: boolean;
@@ -4229,6 +4255,11 @@ const TeamSectionCard = memo(function TeamSectionCard({
               available: channelAvailable,
               open: (trigger) => host.current.createChannel(trigger),
             }
+          : undefined
+      }
+      browseChannels={
+        key === "channels" && browseAvailable
+          ? (trigger) => host.current.browseChannels(trigger)
           : undefined
       }
       createSection={
