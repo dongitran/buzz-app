@@ -12,6 +12,8 @@ import diffsManifest from "./diffs/manifest.json";
 import * as diffs from "./diffs";
 import mermaidManifest from "./mermaid/manifest.json";
 import * as mermaid from "./mermaid";
+import openuiManifest from "./openui/manifest.json";
+import * as openui from "./openui";
 import webhooksManifest from "./webhooks/manifest.json";
 import * as webhooks from "./webhooks";
 import chartsManifest from "./charts/manifest.json";
@@ -147,6 +149,11 @@ export const bundledPlugins: readonly BundledPlugin[] = [
   {
     manifest: { ...mermaidManifest, apiVersion: 1 },
     module: mermaid,
+    enabledByDefault: true,
+  },
+  {
+    manifest: { ...openuiManifest, apiVersion: 1 },
+    module: openui,
     enabledByDefault: true,
   },
   {

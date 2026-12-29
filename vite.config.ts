@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { defineConfig, loadEnv, type PluginOption } from "vite";
 import react from "@vitejs/plugin-react";
 import { diffHighlighterAliases } from "./scripts/diff-highlighter-aliases.mjs";
+import { openUIAliases } from "./scripts/openui-aliases.mjs";
 import { worktreePort } from "./scripts/worktree-port.mjs";
 import { captureBuildIdentity } from "./scripts/build-identity.mjs";
 import {
@@ -272,7 +273,7 @@ export default defineConfig(async ({ command, mode }) => {
     });
   return {
     plugins,
-    resolve: { alias: diffHighlighterAliases },
+    resolve: { alias: [...diffHighlighterAliases, ...openUIAliases] },
     // The diff highlighting worker splits its grammars into chunks.
     worker: { format: "es" as const },
     define: {
