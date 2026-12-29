@@ -79,6 +79,7 @@ import {
   useAgentSaveReports,
 } from "../../features/agents/AgentSaveButton";
 import { DiscardChanges } from "../../shared/design-system/ui/DiscardChanges";
+import { webHost } from "../../shared/host";
 import { useAgents, useChannelChoices } from "../../features/agents/react";
 import type { OldTeam, PortableAgent } from "../../features/agents/native";
 import type {
@@ -1157,7 +1158,7 @@ export function AgentsPage({
           openSettings={openSettings}
         />
       )}
-      {card && (
+      {card && !webHost && (
         <AgentCardCreate
           key={`${routedEntry}:${card}`}
           card={card}

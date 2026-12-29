@@ -1,4 +1,8 @@
-import { enteredRelayOrigin, resolveCommunity } from "./destination";
+import {
+  enteredRelayOrigin,
+  holdsPrivateKey,
+  resolveCommunity,
+} from "./destination";
 
 export type InviteLink = Readonly<{
   community: string;
@@ -51,7 +55,7 @@ export function parseInviteLink(input: string): InviteLink | null {
  * never resolves an alias. */
 export function parsePastedInvite(input: string): InviteLink | null {
   const value = input.trim();
-  if (value.length > 4096) return null;
+  if (value.length > 4096 || holdsPrivateKey(value)) return null;
   const link = parseInviteLink(value);
   if (link) return link;
   try {
@@ -99,6 +103,8 @@ function isBareInviteCode(value: string) {
 /** Refusal copy for input `parsePastedInvite` cannot read: a bare invite code
  * asks for its whole link, which also names the community. */
 export function pastedInviteError(input: string, fallback: string) {
+  if (holdsPrivateKey(input))
+    return "That’s your private key, not a community address. Never share it.";
   return isBareInviteCode(input)
     ? "Paste the whole invite link, not only its code."
     : fallback;

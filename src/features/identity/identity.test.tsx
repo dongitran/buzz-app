@@ -89,6 +89,12 @@ vi.mock("@tauri-apps/api/window", () => ({
   currentMonitor: vi.fn(),
   primaryMonitor: vi.fn(),
 }));
+const host = vi.hoisted(() => ({ web: false }));
+vi.mock("../../shared/host", () => ({
+  get webHost() {
+    return host.web;
+  },
+}));
 // Lets a test see Welcome clear the launch mark for a page of its own.
 const launchReady = vi.hoisted(() => vi.fn());
 vi.mock("../../app/launch", async (actual) => {
@@ -276,6 +282,7 @@ function communitiesFor(identity: Identity, openRelay = "") {
   );
 }
 afterEach(async () => {
+  host.web = false;
   takeSignInRequest();
   cleanup();
   for (const root of roots.splice(0)) await root.fiber.dispose();
@@ -911,6 +918,14 @@ it("first launch prioritizes email and preserves community entry behind Join wit
   expect(url).toHaveValue("");
   expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: /Scan a QR code/ })).toBeNull();
+  // A private key pasted here is cleared at once, not left on screen.
+  fireEvent.change(url, { target: { value: `nsec1${"q".repeat(58)}` } });
+  expect(url).toHaveValue("");
+  expect(
+    screen.getByText(
+      "That’s your private key, not a community address. Never share it.",
+    ),
+  ).toBeVisible();
   fireEvent.change(url, { target: { value: "community.example" } });
   fireEvent.click(screen.getByRole("button", { name: /^Back$/ }));
   expect(screen.queryByRole("textbox", { name: "Community URL" })).toBeNull();
@@ -2544,6 +2559,44 @@ it("a build with no Builderlab sign-in sends a found community to Enter your pri
   expect(urlField()).toHaveValue("relay.example.com:8443");
   expect(relay.relayCalls).toEqual(relay.lookup);
   expect(identity.snapshot().status).toBe("missing");
+  identity.dispose();
+});
+
+it("a web build makes a new person's key, and asks them to save it before going on", async () => {
+  host.web = true;
+  const relay = landingRelay();
+  const identity = createIdentity();
+  const user = userEvent.setup();
+  render(
+    <Welcome
+      identity={identity}
+      communities={noJoin}
+      invites={invites}
+      servers={async () => []}
+    >
+      <p>Signed in</p>
+    </Welcome>,
+  );
+  await user.click(await screen.findByRole("button", { name: SIGN_IN }));
+  await user.type(urlField(), "relay.example.com:8443{Enter}");
+  await act(async () => relay.info.resolve());
+  await user.click(
+    await screen.findByRole("button", { name: "Create my key" }),
+  );
+  expect(
+    await screen.findByRole("heading", { name: "Save your private key" }),
+  ).toBeVisible();
+  const onward = screen.getByRole("button", { name: "Continue" });
+  expect(onward).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Reveal private key" }));
+  await user.click(screen.getByRole("checkbox", { name: "I have my key" }));
+  await user.click(onward);
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("heading", { name: "Save your private key" }),
+    ).toBeNull(),
+  );
+  expect(identity.snapshot().status).toBe("ready");
   identity.dispose();
 });
 

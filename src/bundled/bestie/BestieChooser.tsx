@@ -6,6 +6,7 @@ import { useNamesRevision } from "../../features/identity-names/react";
 import { matchPerson, peopleSearch } from "../../features/search/person-match";
 import { avatarMedia } from "../../shared/avatar-source";
 import { publicKeyLabels } from "../../shared/identity/public-key";
+import { webHost } from "../../shared/host";
 import type { RelaySession } from "../../features/relay/session";
 import { chooseDefaultAgent } from "../../features/solo/default-agent";
 import { BestieIcon } from "../../shared/design-system/icons";
@@ -21,7 +22,6 @@ import { EmptyBestieAvatar } from "./EmptyBestieAvatar";
 
 const message = (reason: unknown) =>
   reason instanceof Error ? reason.message : String(reason);
-const chooseInstruction = "Choose an eligible agent or create a new one:";
 
 /** The one Bestie selection owner, shared by first setup and stale-choice recovery. */
 export function BestieChooser({
@@ -42,6 +42,10 @@ export function BestieChooser({
   const choices = useAgentChoices(session, true, true);
   useNamesRevision(session.names, true);
   const { types } = useAgents(agents);
+  // The web build runs no agents, so it only offers ones made in the desktop app.
+  const chooseInstruction = webHost
+    ? "Choose an eligible agent:"
+    : "Choose an eligible agent or create a new one:";
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [firstCreation, setFirstCreation] = useState(false);
@@ -123,6 +127,7 @@ export function BestieChooser({
     choices.archives.status === "loading";
   const shownError = error || choices.error || choices.archives.error;
   const firstAgent =
+    !webHost &&
     choices.complete &&
     ["ready", "unavailable"].includes(choices.archives.status) &&
     !available.length &&
@@ -146,7 +151,7 @@ export function BestieChooser({
         }
         action={
           <div className="flex w-full max-w-sm flex-col items-center gap-3">
-            {!firstAgent && !available.length && !pending && (
+            {!webHost && !firstAgent && !available.length && !pending && (
               <p className="m-0 text-body-sm text-secondary">
                 {chooseInstruction}
               </p>
@@ -222,6 +227,7 @@ export function BestieChooser({
             {!firstAgent && !available.length && !pending && !shownError && (
               <p className="m-0 text-body-sm text-muted" role="status">
                 You don’t have an eligible agent in this community yet.
+                {webHost && " Create one in the desktop app."}
               </p>
             )}
             {saving && (
@@ -235,19 +241,21 @@ export function BestieChooser({
               </p>
             )}
             <div className="flex flex-wrap justify-center gap-2">
-              <Button
-                variant={available.length ? "outline" : "prominent"}
-                size={available.length ? "sm" : "md"}
-                disabled={saving || refreshing}
-                onClick={() => {
-                  setFirstCreation(
-                    firstAgent && !choices.identities.length && !title,
-                  );
-                  setCreating(true);
-                }}
-              >
-                {firstAgent ? "Create an agent" : "Create agent"}
-              </Button>
+              {!webHost && (
+                <Button
+                  variant={available.length ? "outline" : "prominent"}
+                  size={available.length ? "sm" : "md"}
+                  disabled={saving || refreshing}
+                  onClick={() => {
+                    setFirstCreation(
+                      firstAgent && !choices.identities.length && !title,
+                    );
+                    setCreating(true);
+                  }}
+                >
+                  {firstAgent ? "Create an agent" : "Create agent"}
+                </Button>
+              )}
               {(choices.error || choices.archives.error || created) && (
                 <Button
                   variant="outline"

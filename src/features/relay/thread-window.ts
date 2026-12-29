@@ -6,11 +6,14 @@ export type ThreadCursor = Readonly<{ created_at: number; id: string }>;
 const invalid = () =>
   new ReadError("invalid-response", "Thread window bounds are invalid");
 /** A relay that answers a window without bounds does not serve thread windows. */
-export const unserved = () =>
-  new ReadError(
-    "invalid-response",
-    "Relay did not serve a signed thread window",
-  );
+export class ThreadWindowUnserved extends ReadError {
+  constructor(
+    /** How many events it answered with anyway, as an ordinary query would. */
+    readonly rows: number,
+  ) {
+    super("invalid-response", "Relay did not serve a signed thread window");
+  }
+}
 const hex = /^[0-9a-f]{64}$/;
 
 /** Same authority normalization as buzz-core::tenant::normalize_host. Never use the local broker host. */
@@ -117,7 +120,7 @@ export async function verifyThreadWindows(
   )
     throw invalid();
   const bounds = events.filter((event) => event.kind === 39007);
-  if (!bounds.length) throw unserved();
+  if (!bounds.length) throw new ThreadWindowUnserved(events.length);
   if (bounds.length !== filters.length) throw invalid();
   const remaining = new Set(bounds);
   for (const filter of filters) {

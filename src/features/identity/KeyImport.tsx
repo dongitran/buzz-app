@@ -30,6 +30,7 @@ export function KeyImport({
   onBack,
   onLost,
   onImport,
+  onCreate,
   onFindLegacy,
   onRecoverySignIn,
   recoverySignInLabel = "Sign in with Builderlab",
@@ -43,6 +44,8 @@ export function KeyImport({
   onLost?: (() => void) | undefined;
   /** Rejects with the native refusal, shown under the field. */
   onImport: (nsec: string) => Promise<void>;
+  /** Makes a key for someone who has none; a rejection shows under the field. */
+  onCreate?: (() => Promise<void>) | undefined;
   onFindLegacy?: (() => Promise<void>) | undefined;
   onRecoverySignIn?: (() => void) | undefined;
   recoverySignInLabel?: string;
@@ -55,6 +58,23 @@ export function KeyImport({
   const [failure, setFailure] = useState<string>();
   const [legacyFailure, setLegacyFailure] = useState<string>();
   const [findingLegacy, setFindingLegacy] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const create = async () => {
+    if (busy || !onCreate) return;
+    setBusy(true);
+    setCreating(true);
+    setFailure(undefined);
+    try {
+      await onCreate();
+    } catch (error) {
+      setFailure(
+        error instanceof Error ? error.message : "Couldn’t create a key.",
+      );
+    } finally {
+      setBusy(false);
+      setCreating(false);
+    }
+  };
   const findLegacy = async () => {
     if (busy || !onFindLegacy) return;
     setBusy(true);
@@ -135,7 +155,11 @@ export function KeyImport({
           <div className={`${styles.importContent} items-center`}>
             <SetupProgress
               label={
-                findingLegacy ? "Finding your identity…" : "Importing your key…"
+                creating
+                  ? "Creating your key…"
+                  : findingLegacy
+                    ? "Finding your identity…"
+                    : "Importing your key…"
               }
             />
           </div>
@@ -265,6 +289,16 @@ export function KeyImport({
                       )}
                     </>
                   )}
+                </div>
+              )}
+              {onCreate && (
+                <div className="flex flex-col items-start gap-2">
+                  <p className="m-0 text-body-sm text-subtle">
+                    New to Buzz and don’t have a key yet?
+                  </p>
+                  <Button type="button" onClick={() => void create()}>
+                    Create my key
+                  </Button>
                 </div>
               )}
               {onLost && (

@@ -7,6 +7,7 @@ import { SignedInAs } from "../identity/SignedInAs";
 import type { SettingsCards } from "../settings/service";
 import { CommunityDialog, type JoinReports } from "./CommunityDialog";
 import type { FederatedIdentity } from "../federated-identity/service";
+import { holdsPrivateKey } from "./destination";
 import {
   type InviteLink,
   parsePastedInvite,
@@ -89,14 +90,13 @@ export function CommunityLanding({
             onSubmit={(event) => {
               event.preventDefault();
               const parsed = parsePastedInvite(link);
-              if (parsed) setJoining(parsed);
-              else
-                setError(
-                  pastedInviteError(
-                    link,
-                    "Paste an invite link or community URL.",
-                  ),
-                );
+              if (parsed) return setJoining(parsed);
+              setError(
+                pastedInviteError(
+                  link,
+                  "Paste an invite link or community URL.",
+                ),
+              );
             }}
           >
             <Field label="Invite link or community URL" error={error}>
@@ -107,8 +107,11 @@ export function CommunityLanding({
                 autoComplete="off"
                 placeholder="https://"
                 onChange={(event) => {
-                  setLink(event.target.value);
-                  setError("");
+                  const value = event.target.value;
+                  // A pasted private key must not stay on screen.
+                  const secret = holdsPrivateKey(value);
+                  setLink(secret ? "" : value);
+                  setError(secret ? pastedInviteError(value, "") : "");
                 }}
               />
             </Field>

@@ -17,6 +17,7 @@ import {
   verifiedProfileDiscovery,
 } from "./verified-profile";
 import { nativeSocket } from "./native-socket";
+import { webHost } from "../../shared/host";
 import { RelayReadTooLarge } from "./errors";
 import { nativeIdentityEnabled } from "../identity/service";
 import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
@@ -810,35 +811,40 @@ export async function connectNativeTransport(
       signal.throwIfAborted();
       return response;
     }),
-    projectGit: repoGitHost(async (read, signal) => {
-      const response = await admitSignedRequest(
-        origin,
-        transport.viewer,
-        async () => {
-          // Admission stays held until native code has stopped and reaped Git.
-          const id = crypto.randomUUID();
-          const cancel = () => {
-            invoke("relay_project_git_cancel", { id }).catch(() => {});
-          };
-          signal.addEventListener("abort", cancel, { once: true });
-          if (signal.aborted) cancel();
-          try {
-            return nativeResponse(
-              await invoke<{
-                status: number;
-                headers: Record<string, string>;
-                body: string;
-              }>("relay_project_git", { community: origin, id, read }),
+    // Reading a repository runs Git, which a browser cannot.
+    ...(webHost
+      ? {}
+      : {
+          projectGit: repoGitHost(async (read, signal) => {
+            const response = await admitSignedRequest(
+              origin,
+              transport.viewer,
+              async () => {
+                // Admission stays held until native code has stopped and reaped Git.
+                const id = crypto.randomUUID();
+                const cancel = () => {
+                  invoke("relay_project_git_cancel", { id }).catch(() => {});
+                };
+                signal.addEventListener("abort", cancel, { once: true });
+                if (signal.aborted) cancel();
+                try {
+                  return nativeResponse(
+                    await invoke<{
+                      status: number;
+                      headers: Record<string, string>;
+                      body: string;
+                    }>("relay_project_git", { community: origin, id, read }),
+                  );
+                } finally {
+                  signal.removeEventListener("abort", cancel);
+                }
+              },
+              signal,
             );
-          } finally {
-            signal.removeEventListener("abort", cancel);
-          }
-        },
-        signal,
-      );
-      signal.throwIfAborted();
-      return response;
-    }),
+            signal.throwIfAborted();
+            return response;
+          }),
+        }),
     archiveAuthority: author,
     channelLifecycle: commandWriter(
       "channel-lifecycle",

@@ -15,7 +15,26 @@ import {
   parseAnswer,
 } from "./gh";
 
+const web = vi.hoisted(() => ({ on: false }));
+vi.mock("../../shared/host", () => ({
+  get webHost() {
+    return web.on;
+  },
+}));
+
 type HostSpawn = NonNullable<Host["spawn"]>;
+
+it("offers no gh reader in the web build, which runs no programs", () => {
+  const spawn = vi.fn<HostSpawn>();
+  web.on = true;
+  try {
+    expect(gitHubCli({ spawn })).toBeUndefined();
+    expect(gitHubDiff({ spawn })).toBeUndefined();
+  } finally {
+    web.on = false;
+  }
+  expect(gitHubCli({ spawn })).toBeDefined();
+});
 
 it("gives GitHub's data, GitHub's own error, or says gh is unavailable", () => {
   expect(parseAnswer('{"data":{"viewer":{"login":"baxen"}}}', "", 0)).toEqual({

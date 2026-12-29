@@ -70,6 +70,7 @@ export default defineConfig({
           include: [
             "src/**/*.test.{ts,mjs}",
             "browser-host/**/*.test.mjs",
+            "web-host/**/*.test.ts",
             "scripts/**/*.test.{ts,mjs}",
             "tests/browser/perf/**/*.test.mjs",
             "tests/browser/*.test.ts",

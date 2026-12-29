@@ -1,6 +1,7 @@
 import type { FileCardAction, FileCardProps } from "../conversation/contracts";
 import { ContributionBoundary } from "../conversation/ContributionBoundary";
 import { useCopyFeedback } from "../../shared/CopyFeedback";
+import { webHost } from "../../shared/host";
 import {
   isLatestClipboardWrite,
   noteClipboardWrite,
@@ -484,7 +485,8 @@ function NativeFileDownload({
     setNotice(`Downloading ${displayName}`);
     try {
       await downloadNativeMedia(source, name);
-      setState("ready");
+      // A browser never says where a download went, so there is none to open.
+      setState(webHost ? "idle" : "ready");
       setNotice(`Saved ${displayName} to Downloads`);
     } catch {
       // A failed Download again leaves the earlier copy, and its menu.

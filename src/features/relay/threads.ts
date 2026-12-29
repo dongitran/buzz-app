@@ -1,7 +1,12 @@
 import { ReadError, readErrorKind, transientStatus } from "./errors";
 import { isRetryableRead, retryRead } from "./read-retry";
 import { readSubthread, subthreadMessages } from "./subthread";
-import { threadBounds, type ThreadCursor, unserved } from "./thread-window";
+import {
+  threadBounds,
+  type ThreadCursor,
+  ThreadWindowUnserved,
+} from "./thread-window";
+import { readPlainThread, type ThreadWindowSupport } from "./plain-thread";
 import { isThreadContent, threadReference } from "./thread-reference";
 export { threadReference } from "./thread-reference";
 import type { ChannelMessage } from "./contracts";
@@ -195,6 +200,7 @@ export function createThreadView({
   dropped: openedDropped = false,
   now = Date.now,
   recover,
+  windowSupport,
   maxEvents = MAX_EVENTS,
 }: {
   channelId: string;
@@ -235,6 +241,9 @@ export function createThreadView({
   priority?: Priority | undefined;
   /** The session's send clock; rendered replies raise its channel watermark. */
   clock?: MessageClock;
+  /** Given by a host that also reads threads from a relay serving no thread
+   * window; shared by the session's views. */
+  windowSupport?: ThreadWindowSupport | undefined;
   /** Exact finite reads enter session reconciliation only after a complete fold. */
   admit?:
     | ((events: readonly RelayEvent[]) => readonly RelayEvent[])
@@ -1412,6 +1421,45 @@ export function createThreadView({
         if (proofEpoch === rootProofEpoch) verifiedRootId = threadRoot;
       };
       const windowRead = () => readWindow(threadRoot);
+      const plainRead = (filters: readonly ReadFilter[]) =>
+        reader.read(filters, {
+          signal: owned.signal,
+          fresh: true,
+          ...yielding,
+        });
+      /** A served window's rows and where the next older page starts, or the
+       * whole thread from a relay that serves none. */
+      const pageOf = async (window: Promise<readonly RelayEvent[]>) => {
+        try {
+          const served = await window;
+          const bound = served.find((event) => event.kind === 39007);
+          if (!bound) throw new ThreadWindowUnserved(served.length);
+          if (windowSupport) windowSupport.served = true;
+          // The reader already verified the signer and the full request binding.
+          return {
+            rows: served.filter((event) => event.kind !== 39007),
+            next: threadBounds(bound),
+            truncated: false,
+          };
+        } catch (error) {
+          // A relay that has signed bounds does serve windows.
+          if (
+            !windowSupport ||
+            windowSupport.served ||
+            !(error instanceof ThreadWindowUnserved)
+          )
+            throw error;
+          const thread = await readPlainThread(
+            plainRead,
+            channelId,
+            threadRoot,
+            THREAD_WINDOW_KINDS,
+          );
+          if (!thread) throw error;
+          return { ...thread, next: null };
+        }
+      };
+      let truncated = false;
       // Window requests cannot batch an ID lookup with a window. Admit the
       // verified root first so channel-less root aux has visibility evidence:
       // the first window's rows are read only after it.
@@ -1470,16 +1518,10 @@ export function createThreadView({
       ) {
         const read = firstWindow ?? windowRead();
         firstWindow = undefined;
-        const served = await read;
+        const { rows, next, truncated: cut } = await pageOf(read);
         if (!active()) return;
-        const bound = served.find((event) => event.kind === 39007);
-        if (!bound) throw unserved();
-        // The reader already verified the signer and the full request binding.
-        const next = threadBounds(bound);
-        const events = admit([
-          ...root,
-          ...served.filter((event) => event.kind !== 39007),
-        ]);
+        truncated ||= cut;
+        const events = admit([...root, ...rows]);
         if (!active()) return;
         requireRoot(events);
         // Count traversal rows before presentation filtering.
@@ -1554,7 +1596,7 @@ export function createThreadView({
         readKind: undefined,
         direction: "older",
         canLoadMore: more && pages < MAX_PAGES,
-        limited: more && pages >= MAX_PAGES,
+        limited: truncated || (more && pages >= MAX_PAGES),
       });
       void lookUpOwn();
       if (confirmed)

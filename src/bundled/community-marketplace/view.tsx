@@ -1,6 +1,7 @@
 import { installedPluginsTarget } from "../../features/marketplace/installed-plugins";
 import { isTauri } from "@tauri-apps/api/core";
 import { writeClipboardText } from "../../shared/clipboard";
+import { webHost } from "../../shared/host";
 import { CopyLabel, useCopyFeedback } from "../../shared/CopyFeedback";
 import type { Context } from "@deepseek-ai/cordis";
 import { Dialog as SharedDialog } from "../../shared/design-system/ui/Dialog";
@@ -733,7 +734,8 @@ export function createViews(
     }
 
     function publicListing() {
-      if (!desktop())
+      // The web build reads GitHub itself, so it can check a repository too.
+      if (!desktop() && !webHost)
         return {
           body: (
             <p className="bm-dialog-lede">

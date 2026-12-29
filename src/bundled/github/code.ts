@@ -2,7 +2,7 @@
 // its lines. Read with the person's `gh` sign-in where there is one, else
 // from the public API.
 import { ReadError, transientStatus } from "../../features/relay/errors";
-import { GitHubRateLimited } from "./data";
+import { GitHubRateLimited, privateOrUnavailable } from "./data";
 import {
   GhProcessLimit,
   GhUnavailable,
@@ -214,9 +214,7 @@ async function readBlobPublic(
       }),
     };
   }
-  throw new PublicMissing(
-    "This is private or unavailable. Sign in to the gh CLI to see private repositories, or open it on GitHub.",
-  );
+  throw new PublicMissing(privateOrUnavailable());
 }
 
 async function readCode(

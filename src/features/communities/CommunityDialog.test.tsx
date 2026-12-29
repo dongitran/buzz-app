@@ -9,6 +9,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { nip19 } from "nostr-tools";
 import { afterEach, expect, it, vi } from "vitest";
 import { CommunityDialog } from "./CommunityDialog";
 import { Context } from "@deepseek-ai/cordis";
@@ -1719,4 +1720,31 @@ it("holds Close from before the access step's issuer reset, so a dismissed join 
   expect(routes).toContain("accept-policy");
   await waitFor(() => expect(writing).toHaveBeenLastCalledWith(false));
   expect(screen.getByRole("button", { name: "Close" })).toBeEnabled();
+});
+
+it("clears a private key as soon as it is pasted as a community address", async () => {
+  const user = userEvent.setup();
+  const requests = vi.fn();
+  vi.stubGlobal("fetch", requests);
+  const communities = {
+    snapshot: () => ({
+      status: "ready",
+      relayAvailable: true,
+      profile: { name: "", picture: "" },
+    }),
+  } as unknown as Communities;
+  render(
+    <CommunityDialog communities={communities} mode="join" close={() => {}} />,
+  );
+  const address = screen.getByLabelText("Community URL");
+  await user.click(address);
+  // A made-up key: thirty-two bytes of ones.
+  await user.paste(nip19.nsecEncode(new Uint8Array(32).fill(1)));
+  expect(address).toHaveValue("");
+  expect(
+    screen.getByText(
+      "That’s your private key, not a community address. Never share it.",
+    ),
+  ).toBeVisible();
+  expect(requests).not.toHaveBeenCalled();
 });

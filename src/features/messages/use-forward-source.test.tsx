@@ -118,6 +118,48 @@ it("remembers neither a failed read nor another session's answer", async () => {
   expect(screen.getByText("Loading")).toBeTruthy();
 });
 
+it("waits for a channel restored from the device before reading its source", async () => {
+  let cached = true;
+  const listeners = new Set<() => void>();
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
+  const thread = vi.fn((_channel: string, id: string) => ({
+    snapshot: () => ({
+      status: "ready",
+      targetStatus: "ready",
+      target: { id },
+      replies: [],
+      canLoadMore: false,
+    }),
+    subscribe: () => () => {},
+    refresh: async () => {},
+    dispose: () => {},
+  }));
+  const session = {
+    thread,
+    channels: {
+      list: () => ({ status: "ready" }),
+      subscribeList: (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      describe: () => ({ state: "found", name: "Source", readable: true }),
+      get: () => ({ cached }),
+    },
+  } as unknown as RelaySession;
+  await act(async () => {
+    render(<Reader session={session} id="restored" />);
+  });
+  expect(thread).not.toHaveBeenCalled();
+  expect(screen.getByText("Loading")).toBeTruthy();
+  await act(async () => {
+    cached = false;
+    notify();
+  });
+  expect(await screen.findByText("Ready restored")).toBeTruthy();
+});
+
 it("renders without requesting a private source the viewer cannot read", async () => {
   const thread = vi.fn();
   const session = {
@@ -136,15 +178,18 @@ it("renders without requesting a private source the viewer cannot read", async (
 
 it("keeps an unreadable public source loading until lookup settles", async () => {
   let looking = true;
-  let notify = () => {};
+  const listeners = new Set<() => void>();
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
   const thread = vi.fn();
   const session = {
     thread,
     channels: {
       list: () => ({ status: "ready" }),
       subscribeList: (listener: () => void) => {
-        notify = listener;
-        return () => {};
+        listeners.add(listener);
+        return () => listeners.delete(listener);
       },
       describe: () => ({
         state: "found",

@@ -1,22 +1,35 @@
+import { webHost } from "../../shared/host";
+
+/** The path under which the host's media address carries the relay URL:
+ * the `buzz-media` scheme on desktop, the media worker on web. */
+function mediaPrefix(url: URL): string | undefined {
+  if (webHost)
+    return url.origin === location.origin &&
+      url.pathname.startsWith("/__buzz-media/")
+      ? "/__buzz-media/"
+      : undefined;
+  const scheme =
+    (url.protocol === "buzz-media:" && url.hostname === "localhost") ||
+    (url.protocol === "http:" && url.hostname === "buzz-media.localhost");
+  return scheme && !url.port ? "/" : undefined;
+}
+
 /** Only the URLs `nativeMediaUrl` emits: convertFileSrc(relayMediaUrl,
  * "buzz-media"), optionally with a cache policy for the image and the original
  * a variant was made from. */
 export function isNativeMediaSource(source: string): boolean {
   try {
     const url = new URL(source);
+    const prefix = mediaPrefix(url);
     if (
-      !(
-        (url.protocol === "buzz-media:" && url.hostname === "localhost") ||
-        (url.protocol === "http:" && url.hostname === "buzz-media.localhost")
-      ) ||
-      url.port ||
+      !prefix ||
       url.username ||
       url.password ||
       ![...url.searchParams].every(nativeMediaParam) ||
       url.hash
     )
       return false;
-    const encoded = url.pathname.slice(1);
+    const encoded = url.pathname.slice(prefix.length);
     const target = decodeURIComponent(encoded);
     if (!encoded || encodeURIComponent(target) !== encoded) return false;
     const media = new URL(target);

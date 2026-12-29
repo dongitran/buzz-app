@@ -1,7 +1,13 @@
 import { OnboardingBack } from "./OnboardingBack";
 import { useState } from "react";
-import { enteredRelayOrigin } from "../communities/destination";
-import { parsePastedInvite } from "../communities/invite-link";
+import {
+  enteredRelayOrigin,
+  holdsPrivateKey,
+} from "../communities/destination";
+import {
+  parsePastedInvite,
+  pastedInviteError,
+} from "../communities/invite-link";
 import { Button } from "../../shared/design-system/ui/Button";
 import { Field } from "../../shared/design-system/ui/Field";
 import { Input } from "../../shared/design-system/ui/Input";
@@ -47,11 +53,13 @@ export function CommunityUrlField({
   /** Continue fills the width right under the field, for a card whose only step this is. */
   stacked?: boolean;
 }) {
-  const [invalid, setInvalid] = useState(false);
+  const [error, setError] = useState<string>();
   const entered = enteredCommunity(url);
   const submit = () => {
-    if (entered) onSubmit(entered.origin, entered.code);
-    else setInvalid(true);
+    if (entered) return onSubmit(entered.origin, entered.code);
+    setError(
+      pastedInviteError(url, "Enter a community address or invite link."),
+    );
   };
   return (
     <div className="flex flex-col gap-1">
@@ -59,9 +67,7 @@ export function CommunityUrlField({
         <div className="min-w-0 w-full">
           <Field
             label="Community address or invite link"
-            error={
-              invalid ? "Enter a community address or invite link." : undefined
-            }
+            error={error}
             disabled={disabled}
           >
             <Input
@@ -72,8 +78,11 @@ export function CommunityUrlField({
               value={url}
               disabled={disabled}
               onChange={(event) => {
-                onUrlChange(event.target.value);
-                setInvalid(false);
+                const value = event.target.value;
+                // A pasted private key must not stay on screen.
+                const secret = holdsPrivateKey(value);
+                onUrlChange(secret ? "" : value);
+                setError(secret ? pastedInviteError(value, "") : undefined);
               }}
               onKeyDown={(event) => {
                 if (event.key !== "Enter" || event.nativeEvent.isComposing)

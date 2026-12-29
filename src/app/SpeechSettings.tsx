@@ -7,6 +7,7 @@ import { Button } from "../shared/design-system/ui/Button";
 import { Field } from "../shared/design-system/ui/Field";
 import { Header, InlineHeader } from "../shared/design-system/ui/Header";
 import { Radio, RadioGroup } from "../shared/design-system/ui/RadioGroup";
+import { webHost } from "../shared/host";
 
 /** Chooses the provider that turns speech into text on this device, shows
  * its settings, and lets the person try it. Providers are plugins. */
@@ -79,11 +80,19 @@ export function SpeechSettings({
       />
       {providers.length === 0 ? (
         <p role="status" className="mt-4 text-body-sm text-secondary">
-          No speech provider is available on this device. Turn one on in{" "}
-          <SettingsSectionLink section="plugins" open={onSection}>
-            Manage plugins
-          </SettingsSectionLink>
-          .
+          {webHost ? (
+            // The providers that exist need a desktop sign-in, so turning
+            // plugins on would not bring one.
+            "Speech to text needs the desktop app."
+          ) : (
+            <>
+              No speech provider is available on this device. Turn one on in{" "}
+              <SettingsSectionLink section="plugins" open={onSection}>
+                Manage plugins
+              </SettingsSectionLink>
+              .
+            </>
+          )}
         </p>
       ) : (
         <div
