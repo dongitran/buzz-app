@@ -53,6 +53,7 @@ import { bindNames, type IdentityNames } from "../identity-names/service";
 import { createMemberAdministration } from "../channel-members/administration";
 import { createChannelLifecycle } from "./channel-lifecycle";
 import { createChannelDetails } from "./channel-details";
+import { forgetDeletedWrites } from "./confirmed-writes";
 import { canonicalDetailsName } from "./channel-details-protocol";
 import {
   channelIdentityUnsupported,
@@ -4453,6 +4454,26 @@ export function createRelaySession(
         ),
       ])
     : undefined;
+  // The copies restored from disk may name messages deleted while this device
+  // was closed. Checked once; a failed read is asked again on the next connect.
+  let writesCheck: Promise<void> | undefined;
+  function checkRestoredWrites() {
+    if (writesCheck || !writes || !transport || options.cachedOnly) return;
+    const { outbox, local } = writes;
+    writesCheck = outbox
+      .ready()
+      .then(() =>
+        forgetDeletedWrites(
+          local.snapshot(),
+          (filters) =>
+            transport.query(filters, lifetime.signal, undefined, "background"),
+          (id) => outbox.dismiss(id),
+        ),
+      )
+      .catch(() => {
+        writesCheck = undefined;
+      });
+  }
   // A live stream that connects again proves the relay answers: retry the
   // other failed reads now instead of waiting out their delay.
   let liveWasConnected = liveView.status === "connected";
@@ -4463,6 +4484,7 @@ export function createRelaySession(
       recovery?.retryNow(liveRecovery, ...activityRecovery);
       addressRecoveryConnection++;
       if (addressRecoveryAfterReconnect) scheduleAddressRecovery();
+      checkRestoredWrites();
     }
     liveWasConnected = connected;
   });
