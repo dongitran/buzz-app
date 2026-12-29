@@ -13,15 +13,18 @@ import { httpCommands } from "./relay/http-commands";
 import { createReads } from "./relay/reads";
 import { recordCommands } from "./relay/record-commands";
 import { repoCommands } from "./relay/repo-commands";
-import { signCommands, verifyClaim, type Claim } from "./relay/sign-commands";
+import { signCommands } from "./relay/sign-commands";
 import { socketCommands } from "./relay/socket-commands";
 import { uploadCommands } from "./relay/upload";
 
 /** Verifying is pure, but a large backlog must not freeze the window. */
-async function verify(claims: readonly Claim[]): Promise<boolean[]> {
+async function verify<T>(
+  items: readonly T[],
+  check: (item: T) => boolean,
+): Promise<boolean[]> {
   const results: boolean[] = [];
-  for (const [index, claim] of claims.entries()) {
-    results.push(verifyClaim(claim));
+  for (const [index, item] of items.entries()) {
+    results.push(check(item));
     if (index % 32 === 31) await new Promise((done) => setTimeout(done));
   }
   return results;

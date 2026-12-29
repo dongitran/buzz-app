@@ -1,7 +1,7 @@
 /** Commands that sign or verify events. Each signs only its own shape. */
 import { schnorr } from "@noble/curves/secp256k1.js";
 import { hexToBytes } from "@noble/hashes/utils.js";
-import { finalizeEvent } from "nostr-tools";
+import { type Event, finalizeEvent, getEventHash } from "nostr-tools";
 import {
   admitChannelKit,
   decodeChannelKit,
@@ -23,9 +23,22 @@ export function verifyClaim({ id, pubkey, sig }: Claim): boolean {
   }
 }
 
+/** A relay event is genuine only if its ID hashes what it says and its author
+ * signed that ID. Desktop checks both natively. */
+export function verifyEventClaim(event: Event): boolean {
+  try {
+    return getEventHash(event) === event.id && verifyClaim(event);
+  } catch {
+    return false;
+  }
+}
+
 export function signCommands(
   vault: Vault,
-  verify: (claims: readonly Claim[]) => Promise<boolean[]>,
+  verify: <T>(
+    items: readonly T[],
+    check: (item: T) => boolean,
+  ) => Promise<boolean[]>,
 ): Commands {
   return {
     relay_sign: async (args) => {
@@ -51,6 +64,9 @@ export function signCommands(
       const { secret } = await vault.identity();
       return decodeChannelKit(list(args, "events"), secret, origin);
     },
-    relay_verify_signatures: (args) => verify(list(args, "claims") as Claim[]),
+    relay_verify_signatures: (args) =>
+      verify(list(args, "claims") as Claim[], verifyClaim),
+    relay_verify_events: (args) =>
+      verify(list(args, "events") as Event[], verifyEventClaim),
   };
 }
