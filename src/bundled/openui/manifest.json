@@ -1,0 +1,7 @@
+{
+  "id": "buzz.openui",
+  "name": "OpenUI cards",
+  "apiVersion": 1,
+  "description": "Draw OpenUI Lang code blocks in conversations as cards, tables, charts and forms.",
+  "discovery": { "category": "data-insights" }
+}

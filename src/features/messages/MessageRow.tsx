@@ -67,6 +67,7 @@ import {
   MessageTimestampHint,
 } from "./MessageTimestamp";
 import { useChannelIdentityNames } from "../identity-names/react";
+import { useCodeBlockReply } from "./code-block-reply";
 import { Button } from "../../shared/design-system/ui/Button";
 import { ReplySummary } from "./ReplySummary";
 import type { Presence } from "../presence/presence";
@@ -750,6 +751,7 @@ function MessageRowContent({
     row.authorId,
     profile?.name ?? row.authorId.slice(0, 10),
   );
+  const codeReply = useCodeBlockReply(session, row, name);
   const workflowOwnerName = row.workflowOwnerId
     ? resolveName(
         row.workflowOwnerId,
@@ -1426,6 +1428,7 @@ function MessageRowContent({
           participantProfiles={participantProfiles}
           largeEmoji={emojiOnly}
           edited={editedInBody && displayRow.edited}
+          codeReply={codeReply}
         />
       </LinkDismissalScope>
     ));

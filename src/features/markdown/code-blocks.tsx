@@ -18,6 +18,7 @@ import { useCopyFeedback } from "../../shared/CopyFeedback";
 import { resolveMatch } from "../../plugins/contributions";
 import type {
   CodeBlockRenderer,
+  CodeBlockReply,
   ContributionReader,
 } from "../conversation/contracts";
 import {
@@ -188,6 +189,7 @@ export function CodeFence({
   focusable = true,
   registry,
   classes = defaultClasses,
+  reply,
   ...props
 }: ComponentProps<"pre"> &
   ExtraProps & {
@@ -195,6 +197,7 @@ export function CodeFence({
     focusable?: boolean | undefined;
     registry: ContributionReader<CodeBlockRenderer> | undefined;
     classes?: CodeClasses | undefined;
+    reply?: CodeBlockReply | undefined;
   }) {
   const code = labelText(children).replace(/\n$/, "");
   const plain = (
@@ -217,6 +220,7 @@ export function CodeFence({
       code={code}
       fallback={plain}
       classes={classes}
+      reply={reply}
     />
   ) : (
     plain
@@ -232,12 +236,14 @@ export function CodeBlock({
   code,
   fallback,
   classes = defaultClasses,
+  reply,
 }: {
   registry: ContributionReader<CodeBlockRenderer>;
   language: string;
   code: string;
   fallback: ReactNode;
   classes?: CodeClasses | undefined;
+  reply?: CodeBlockReply | undefined;
 }) {
   const renderers = useSyncExternalStore(
     registry.subscribe,
@@ -258,7 +264,7 @@ export function CodeBlock({
         data-copy-code={code}
         data-copy-language={language}
       >
-        <Renderer code={code} language={language} />
+        <Renderer code={code} language={language} reply={reply} />
         <CodeActions code={code} className={classes.actions}>
           {Action && <Action code={code} language={language} />}
         </CodeActions>

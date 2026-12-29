@@ -11,6 +11,7 @@ import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { diffHighlighterAliases } from "../../scripts/diff-highlighter-aliases.mjs";
+import { openUIAliases } from "../../scripts/openui-aliases.mjs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -164,7 +165,7 @@ export async function previewFixtures(pages, { production = false } = {}) {
       logLevel: "error",
       plugins: [react()],
       // As in the app build, so diff fixtures load the grammars that ship.
-      resolve: { alias: diffHighlighterAliases },
+      resolve: { alias: [...diffHighlighterAliases, ...openUIAliases] },
       // As in vite.config.ts, for the diff highlighting worker.
       worker: { format: "es" },
       ...(production

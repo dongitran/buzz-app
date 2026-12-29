@@ -747,6 +747,24 @@ if (read?.place === "here")
   answers the `memory` and `teams` routes with `{ status: "failed" }`; fall
   back to `{ agent }` or the page.
 
+### Answer from a code block
+
+A `registerCodeBlock` component receives `code`, `language` and, where the
+viewer can answer the message holding the block, `reply`:
+
+```ts
+function Poll({ code, reply }: CodeBlockProps) {
+  // reply.to names who it notifies; absent for the viewer's own message.
+  return <Button disabled={!reply} onClick={() => confirmThenSend("Yes")} />;
+}
+```
+
+`reply.send(text)` publishes `text` in that message's thread, mentioning its
+author, and rejects when the session can't send it. Anyone who can post can
+write a block, so show the viewer the exact text and send only when they say
+so. `reply` is absent in previews, in conversations the viewer can't write to,
+and on older hosts.
+
 ### Message action popovers
 
 Give a `placement: "menu"` action a `popover` to show a short form for the

@@ -1,0 +1,278 @@
+/* A block claims the width a fitted message allows, like the other code-block
+   renderers, and drops the message body's kept line breaks. */
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100vw;
+  max-width: 100%;
+  min-width: 0;
+  padding: var(--space-2);
+  color: var(--text-standard);
+  white-space: normal;
+}
+.block p,
+.block ul,
+.block ol,
+.block figure {
+  margin: 0;
+}
+/* The message body indents its lists with more weight than one class. */
+.block.block ul {
+  padding: 0;
+  list-style: none;
+}
+
+.flex {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.flex[data-direction="row"] {
+  flex-direction: row;
+}
+.flex[data-direction="row"] > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.flex[data-wrap] {
+  flex-wrap: wrap;
+}
+.flex[data-wrap] > * {
+  flex-basis: 16rem;
+}
+.flex[data-gap="none"] {
+  gap: 0;
+}
+.flex[data-gap="xs"] {
+  gap: var(--space-1);
+}
+.flex[data-gap="s"] {
+  gap: var(--space-2);
+}
+.flex[data-gap="l"] {
+  gap: var(--space-4);
+}
+.flex[data-gap="xl"],
+.flex[data-gap="2xl"] {
+  gap: var(--space-6);
+}
+.flex[data-align="start"] {
+  align-items: flex-start;
+}
+.flex[data-align="center"] {
+  align-items: center;
+}
+.flex[data-align="end"] {
+  align-items: flex-end;
+}
+.flex[data-justify="center"] {
+  justify-content: center;
+}
+.flex[data-justify="end"] {
+  justify-content: flex-end;
+}
+.flex[data-justify="between"] {
+  justify-content: space-between;
+}
+
+.card[data-variant="card"],
+.card[data-variant="sunk"] {
+  padding: var(--space-3);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-row);
+}
+.card[data-variant="card"] {
+  background: var(--surface-panel);
+}
+.card[data-variant="sunk"] {
+  background: var(--surface-inset);
+}
+
+.header,
+.fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.subtle {
+  color: var(--text-subtle);
+}
+.textContent {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.callout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--border-standard);
+  border-radius: var(--radius-chip);
+  background: var(--surface-inset);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.callout[data-tone="info"] {
+  border-inline-start-color: var(--chart-series-1);
+}
+.callout[data-tone="success"] {
+  border-inline-start-color: var(--border-success-subtle);
+}
+.callout[data-tone="warning"] {
+  border-inline-start-color: var(--border-warning);
+}
+.callout[data-tone="error"] {
+  border-inline-start-color: var(--border-danger);
+}
+
+.tags,
+.buttons,
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.buttons[data-direction="column"] {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.separator {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--border-standard);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-5);
+}
+
+.tableFrame {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+/* Over the message body's rule, which keeps a table from wrapping. */
+.block .table {
+  white-space: normal;
+}
+.table th,
+.table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border-standard);
+  text-align: start;
+  vertical-align: top;
+}
+.table th {
+  color: var(--text-subtle);
+  white-space: nowrap;
+}
+.table [data-numeric] {
+  text-align: end;
+}
+.table [data-short] {
+  white-space: nowrap;
+}
+
+.overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-2);
+}
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-chip);
+  background: var(--surface-inset);
+}
+.metric {
+  display: flex;
+  flex-direction: column;
+}
+
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.barRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  height: auto;
+}
+.bars[data-stacked] {
+  flex-direction: row;
+  gap: 0;
+}
+.bar {
+  display: block;
+  height: var(--space-2);
+  border-radius: var(--space-half);
+}
+.pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.pie svg {
+  width: 8rem;
+  height: 8rem;
+}
+.swatch {
+  display: inline-block;
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-inline-end: var(--space-1);
+  border-radius: var(--space-half);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.notice {
+  color: var(--text-subtle);
+}
+.source {
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.preview {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--border-standard);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

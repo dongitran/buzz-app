@@ -28,6 +28,7 @@ const nonIconDependencies = new Set([
   "@modelcontextprotocol/server", // The standalone Buzz MCP server.
   "@noble/curves",
   "@noble/hashes",
+  "@openuidev/react-lang", // OpenUI Lang parser and renderer; no icons or styles.
   "@playwright/test",
   "@pierre/diffs", // Diff renderer and syntax highlighting, not an icon catalog.
   "@pydantic/genai-prices", // LLM price data for Usage estimates.
@@ -101,6 +102,7 @@ const nonIconDependencies = new Set([
   "vitest",
   "ws", // The native MCP client's loopback relay.
   "yaml",
+  "zod", // Component schemas the OpenUI language reads argument order from.
 ]);
 const allowedDependencies = new Set([...approved, ...nonIconDependencies]);
 const dependencyFields = [
