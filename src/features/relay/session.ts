@@ -223,6 +223,7 @@ import {
   resumeAfter,
   type ThreadResume,
 } from "./threads";
+import type { ThreadWindowSupport } from "./plain-thread";
 import { ByteLru } from "./budget";
 import { runtimePerformance } from "../developer/runtime-performance";
 import { noteObservedBatch, noteRefilter } from "./view-counts";
@@ -250,6 +251,7 @@ import {
   type VisibleEvent,
 } from "./projection";
 import { freezeArray, publishStable } from "../../shared/freeze-array.ts";
+import { webHost } from "../../shared/host";
 import { pendingReceipt } from "./membership-authority";
 import {
   type Background,
@@ -546,6 +548,9 @@ export function createRelaySession(
   const acceptedResets = new Set<(clear?: boolean) => void>();
   const observedRechecks = new Set<() => void>();
   const threads = new Set<ReturnType<typeof createThreadView>>();
+  const windowSupport: ThreadWindowSupport | undefined = webHost
+    ? { served: false }
+    : undefined;
   let recentDeletions = 0;
   let threadRemovals = 0;
   // Closing the last view cannot make a replica safe. Track only IDs whose
@@ -5294,6 +5299,7 @@ export function createRelaySession(
         latestOwn: options?.latestOwn,
         agentOwner: profiles.queries.owner,
         reader: options?.exact ? targetReader : verified,
+        windowSupport,
         targetReader,
         admitDiscovery: (events) => accept(events),
         discoveryResolved: (id) => pendingThreadChecks?.delete(id),

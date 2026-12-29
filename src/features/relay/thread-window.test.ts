@@ -22,6 +22,13 @@ import {
 import { selectThreadWindow } from "./thread-window-fixture";
 import { createThreadView, type ThreadResume } from "./threads";
 
+const host = vi.hoisted(() => ({ web: false }));
+vi.mock("../../shared/host", () => ({
+  get webHost() {
+    return host.web;
+  },
+}));
+
 const channel = "00000000-0000-0000-0000-000000000000";
 const origin = "https://relay.example:8443";
 const relay = keypair(),
@@ -90,6 +97,7 @@ const cleanup: (() => void)[] = [];
 afterEach(() => {
   for (const dispose of cleanup.splice(0)) dispose();
   vi.unstubAllGlobals();
+  host.web = false;
 });
 async function setup(
   answer: (
@@ -515,6 +523,95 @@ it("keeps ambiguous empty access-scoped responses as errors, not exhaustion", as
     canLoadMore: false,
   });
   expect(h.requests).toHaveLength(2);
+});
+/** A relay that ignores the window request: it answers as an ordinary query. */
+const windowless =
+  (events: readonly RelayEvent[]) =>
+  (f: ReadFilter): readonly RelayEvent[] => {
+    if (f.ids) return [root];
+    return events
+      .filter(
+        (event) =>
+          f.kinds?.includes(event.kind) &&
+          event.tags.some(
+            ([name, value]) => name === "e" && f["#e"]?.includes(value ?? ""),
+          ),
+      )
+      .sort((a, b) => b.created_at - a.created_at)
+      .slice(0, f.limit);
+  };
+
+it("the web build reads a whole thread from a relay that serves no thread window", async () => {
+  host.web = true;
+  const replies = Array.from({ length: 12 }, (_, n) => reply(n));
+  const [kept, deleted, unreacted] = replies as [
+    RelayEvent,
+    RelayEvent,
+    RelayEvent,
+  ];
+  const tag = (event: RelayEvent) => [["e", event.id]];
+  const deletion = (event: RelayEvent) =>
+    signed(author, { kind: 5, content: "", tags: tag(event) });
+  const reaction = (event: RelayEvent, content: string) =>
+    signed(author, { kind: 7, content, tags: tag(event) });
+  const removed = reaction(unreacted, "-");
+  const h = await setup(
+    windowless([
+      ...replies,
+      deletion(deleted),
+      reaction(kept, "+"),
+      removed,
+      deletion(removed),
+    ]),
+  );
+  await h.view.refresh();
+  const { status, canLoadMore, limited, replies: rows } = h.view.snapshot();
+  expect({ status, canLoadMore, limited }).toEqual({
+    status: "ready",
+    canLoadMore: false,
+    limited: false,
+  });
+  expect(rows.map((row) => row.id).sort()).toEqual(
+    replies
+      .filter((event) => event !== deleted)
+      .map((event) => event.id)
+      .sort(),
+  );
+  const reactions = (event: RelayEvent) =>
+    rows.find((row) => row.id === event.id)?.reactions ?? [];
+  expect(reactions(kept).map(({ content }) => content)).toEqual(["+"]);
+  expect(reactions(unreacted)).toEqual([]);
+});
+it("the web build shows a message nobody has answered as a thread with no replies", async () => {
+  host.web = true;
+  const h = await setup(windowless([]));
+  await h.view.refresh();
+  expect(h.view.snapshot()).toMatchObject({ status: "ready", replies: [] });
+});
+it("the web build does not take an empty answer as no replies once the root is no longer served", async () => {
+  host.web = true;
+  let rootReads = 0;
+  const h = await setup((f) => (f.ids && ++rootReads === 1 ? [root] : []));
+  await h.view.refresh();
+  expect(h.view.snapshot()).toMatchObject({ status: "error", replies: [] });
+  expect(rootReads).toBe(2);
+});
+it("the web build keeps rejecting a page without bounds from a relay that serves windows", async () => {
+  host.web = true;
+  let calls = 0;
+  const first = reply(200),
+    untrusted = reply(0);
+  const h = await setup((f) =>
+    f.ids
+      ? [root]
+      : ++calls === 1
+        ? [first, bounds(f, { created_at: first.created_at, id: first.id })]
+        : [untrusted],
+  );
+  await h.view.refresh();
+  await h.view.loadMore();
+  expect(h.view.snapshot().status).toBe("error");
+  expect(h.view.snapshot().replies.map((r) => r.id)).toEqual([first.id]);
 });
 it.each([401, 403, 429, 500])(
   "fails on HTTP %s and can explicitly retry",
