@@ -136,6 +136,19 @@ export function liveReplayLag(info: Record<string, unknown>) {
     return undefined;
   return Math.max(LIVE_RESUME_LAG, (window as number) + 60);
 }
+
+/** How many channels one live REQ may name on this relay; undefined keeps the
+ * default batch. Buzz feeds a REQ naming many channels. Another relay may replay
+ * such a REQ to EOSE and then never send it a live event, feeding only a REQ
+ * whose filters all name the same single channel. One channel each costs more
+ * subscriptions and works on both. */
+export function liveChannelsPerRequest(info: Record<string, unknown>) {
+  const buzz =
+    info.name === "Buzz Relay" ||
+    (typeof info.software === "string" &&
+      info.software.startsWith("https://github.com/block/buzz"));
+  return buzz ? undefined : 1;
+}
 /** A continuous replay starts `LIVE_RESUME_LAG` before the drop, so it closes
  * the gap only back to then. A live frame the relay dropped earlier (a full
  * send buffer drops it without a notice) is not in it; only a read after that

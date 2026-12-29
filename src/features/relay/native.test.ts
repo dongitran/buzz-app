@@ -2737,3 +2737,74 @@ it("a relay /buzz/v1 refusal keeps its status and code natively; a rate limit pa
   await expect(read()).rejects.toBeInstanceOf(ApiPaused);
   expect(requests).toHaveLength(sent);
 });
+
+// Answers like a relay that accepts every REQ, so the client's own choice of
+// REQs is all that is left to observe.
+function stubRelaySocket(): unknown[][] {
+  const sent: unknown[][] = [];
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      readyState = 1;
+      onopen?: (event: Event) => void;
+      onmessage?: (event: MessageEvent) => void;
+      constructor() {
+        queueMicrotask(() => {
+          this.onopen?.(new Event("open"));
+          this.answer(["AUTH", "challenge"]);
+        });
+      }
+      send(text: string) {
+        const frame = JSON.parse(text) as unknown[];
+        sent.push(frame);
+        queueMicrotask(() => {
+          if (frame[0] === "AUTH")
+            this.answer(["OK", (frame[1] as VerifiedEvent).id, true]);
+          if (frame[0] === "REQ") this.answer(["EOSE", frame[1]]);
+        });
+      }
+      answer(value: unknown) {
+        this.onmessage?.(
+          new MessageEvent("message", { data: JSON.stringify(value) }),
+        );
+      }
+      close() {
+        this.readyState = 3;
+      }
+    },
+  );
+  return sent;
+}
+
+const channelsPerRequest = (sent: unknown[][]) =>
+  sent
+    .filter(([type]) => type === "REQ")
+    .map(
+      ([, , ...filters]) =>
+        new Set(
+          (filters as { "#h"?: string[] }[]).flatMap((f) => f["#h"] ?? []),
+        ).size,
+    )
+    .filter((count) => count > 0);
+
+it.each([
+  ["Buzz", { software: "https://github.com/block/buzz" }, [3]],
+  ["a relay named Buzz", { name: "Buzz Relay" }, [3]],
+  ["another relay", { software: "https://relay.example.org" }, [1, 1, 1]],
+  ["a relay naming no software", {}, [1, 1, 1]],
+])("asks %s only for live channel requests it will feed", async (...args) => {
+  const [, info, expected] = args;
+  discovery = info;
+  const sent = stubRelaySocket();
+  const transport = await connectNativeTransport(community);
+  assert.exists(transport.subscribe);
+  const live = transport.subscribe({
+    receive: () => {},
+    state: () => {},
+    established: () => {},
+    denied: () => {},
+  });
+  live.update(["a", "b", "c"], ["a", "b", "c"]);
+  await vi.waitFor(() => expect(channelsPerRequest(sent)).toEqual(expected));
+  live.dispose();
+});

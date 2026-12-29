@@ -1591,6 +1591,8 @@ export async function connectSignedTransport(
   socketFactory?: (url: string) => LiveSocket,
   /** Live replay overlap; see `subscribeRelayTraffic`. */
   liveLag?: number,
+  /** Channels one live REQ may name; see `liveChannelsPerRequest`. */
+  liveChannels?: number,
 ): Promise<ReadTransport> {
   httpOrigin = communityDestination(httpOrigin).url;
   const viewer = await signer.getPublicKey();
@@ -1664,7 +1666,7 @@ export async function connectSignedTransport(
           owner.live,
           undefined,
           undefined,
-          undefined,
+          liveChannels,
           undefined,
           liveLag,
           signer.verifyEvents,
