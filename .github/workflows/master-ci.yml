@@ -45,13 +45,13 @@ jobs:
           ./bin/node --test "${files[@]}"
 
   unit:
-    name: Unit tests (${{ matrix.shard }}/8)
+    name: Unit tests (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -61,7 +61,7 @@ jobs:
         env:
           # Bound contention between suites that sign and verify large fixtures.
           BUZZ_TEST_WORKERS: "2"
-        run: ./bin/pnpm exec vitest run --shard=${{ matrix.shard }}/8
+        run: ./bin/pnpm exec vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   web:
     name: Web build and journeys
