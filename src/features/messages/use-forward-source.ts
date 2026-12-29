@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useChannelReference } from "../conversation/channel-reference";
 import { linkedMessage } from "../conversation/linked-message";
 import type { RelaySession } from "../relay/session";
@@ -10,6 +10,7 @@ import type { ChannelMessage } from "../relay/contracts";
 // alone owns and purges, and every remount still reads again.
 const answers = new WeakMap<RelaySession, Map<string, boolean>>();
 const rememberedAnswers = 512;
+const unlisted = () => () => {};
 function remember(session: RelaySession, key: string, found: boolean) {
   let known = answers.get(session);
   if (!known) {
@@ -85,6 +86,12 @@ export function useForwardSource(
   );
   const readable =
     active && reference.state === "found" && reference.readable !== false;
+  // Until the relay confirms a channel restored from the device, the session
+  // refuses to read it. Asking then would call the source unavailable for good.
+  const restored = useSyncExternalStore(
+    session?.channels.subscribeList ?? unlisted,
+    () => !!session?.channels.get?.(channelId)?.cached,
+  );
   const key = `${channelId}:${id}`;
   const [result, setResult] = useState<{
     session: RelaySession;
@@ -94,7 +101,7 @@ export function useForwardSource(
     stopped: boolean;
   }>();
   useEffect(() => {
-    if (!session || !readable) return;
+    if (!session || !readable || restored) return;
     const start = (done: () => void) => {
       let disposed = false;
       try {
@@ -144,7 +151,7 @@ export function useForwardSource(
       }
     };
     return live ? start(() => {}) : enqueue(session, start);
-  }, [session, readable, channelId, id, key, live]);
+  }, [session, readable, restored, channelId, id, key, live]);
   const current =
     session && result?.session === session && result.key === key
       ? result
