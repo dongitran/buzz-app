@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, assert, expect, it, vi } from "vitest";
 import { createRelaySession } from "./session";
 import { eventDto } from "./events";
 import type { LiveCallbacks } from "./live";
@@ -390,3 +390,34 @@ it("stops counting a failed reaction deletion when a thread view drops its unadm
   await loading;
   expect(ids()).toEqual([reaction.id]);
 });
+
+it.each([
+  ["forgets", "no longer holds", false],
+  ["keeps", "still holds", true],
+])(
+  "%s a confirmed message of this device that the relay %s",
+  async (_, __, held) => {
+    let own!: OutgoingEvent;
+    const { session, wire, live, channel } = await setup(
+      (_, viewer) => {
+        const event = message(viewer, "general", "From here", 1_700_000_300);
+        own = { event, signed: event, delivery: "seen" };
+        return [own];
+      },
+      { ensure: false },
+    );
+    const view = session.observe([{ kinds: [9], "#h": [channel], limit: 20 }]);
+    expect(view.snapshot().events.map(({ id }) => id)).toEqual([own.event.id]);
+    live.state({ status: "connected", routes: [] });
+    await flush();
+    const check = wire.pending.find(({ filters }) =>
+      filters[0]?.ids?.includes(own.event.id),
+    );
+    assert.exists(check);
+    check.respond(held ? [own.event as never] : []);
+    await flush();
+    expect(view.snapshot().events.map(({ id }) => id)).toEqual(
+      held ? [own.event.id] : [],
+    );
+  },
+);
