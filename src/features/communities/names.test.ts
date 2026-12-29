@@ -173,7 +173,7 @@ it("ignores an old membership's metadata response after removal and rejoin at th
   expect(rejoined?.name).toBe("Rejoined default");
 });
 
-it("labels switcher rows by name, else the address's first part, and spells out clashes", () => {
+it("labels switcher rows by their own name, else the address's first part, and spells out clashes", () => {
   const labels = communitySwitcherLabels([
     {
       id: "https://honeycomb.communities.buzz.xyz",
@@ -201,6 +201,8 @@ it("labels switcher rows by name, else the address's first part, and spells out 
       publishedName: "Studio",
     },
     { id: "https://studio.example", name: "studio.example" },
+    { id: "https://agent-lab.example", name: "agent-lab.example" },
+    { id: "http://10.0.0.7:3000", name: "10.0.0.7:3000" },
     {
       id: "https://tea.example",
       name: "tea.example",
@@ -208,15 +210,18 @@ it("labels switcher rows by name, else the address's first part, and spells out 
     },
   ]);
   expect([...labels.values()]).toEqual([
-    "honeycomb",
+    "Honeycomb",
     "Secondary",
     "Garden Club",
     "mobile.communities.buzz.xyz",
     "mobile.public.example",
-    "east.example",
-    "west.example",
-    "studio.example",
-    "tea",
+    // Two communities publish "Studio", so it names neither of them.
+    "East",
+    "West",
+    "Studio",
+    "Agent Lab",
+    "10.0.0.7:3000",
+    "Tea",
   ]);
 });
 
@@ -250,5 +255,5 @@ it("treats switcher names that differ only in spacing as a clash", () => {
       publishedName: "Team  Blue",
     },
   ]);
-  expect([...labels.values()]).toEqual(["blue.example", "navy.example"]);
+  expect([...labels.values()]).toEqual(["Blue", "Navy"]);
 });
