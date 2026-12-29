@@ -35,6 +35,7 @@ import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import { remarkSpoilers } from "./remark-spoilers";
 import type {
+  CodeBlockReply,
   ConversationExtensions,
   LinkWritten,
 } from "../conversation/contracts";
@@ -579,6 +580,7 @@ export function MessageMarkdown({
   interactive = true,
   previewLink,
   edited = false,
+  codeReply,
 }: {
   row: ChannelMessage;
   directory?: typeof emptyReferenceDirectory;
@@ -600,6 +602,8 @@ export function MessageMarkdown({
   previewLink?: ((url: string, label: ReactNode) => ReactNode) | undefined;
   /** Mark the body as replaced by an edit, after its last line. */
   edited?: boolean | undefined;
+  /** How a code block answers this message, where the viewer can. */
+  codeReply?: CodeBlockReply | undefined;
 }) {
   const resolveName = useChannelIdentityNames(session, row.channelId);
   const prepared = useMemo(() => preparedMarkdown(row.content), [row.content]);
@@ -636,6 +640,7 @@ export function MessageMarkdown({
         interactive={interactive}
         previewLink={previewLink}
         edited={edited}
+        codeReply={codeReply}
       />
     </LinkMessageIdContext>
   );
@@ -664,6 +669,7 @@ const PreparedMessageMarkdown = memo(function PreparedMessageMarkdown({
   interactive = true,
   previewLink,
   edited = false,
+  codeReply,
 }: Parameters<typeof MessageMarkdown>[0] & {
   prepared: Extract<PreparedMarkdown, { kind: "markdown" }>;
   resolveName: (pubkey: string, fallback: string) => string;
@@ -960,6 +966,7 @@ const PreparedMessageMarkdown = memo(function PreparedMessageMarkdown({
           focusable={interactive}
           registry={interactive ? extensions?.codeBlocks : undefined}
           classes={MESSAGE_CODE_CLASSES}
+          reply={codeReply}
         />
       ),
     };
@@ -982,6 +989,7 @@ const PreparedMessageMarkdown = memo(function PreparedMessageMarkdown({
     interactive,
     previewLink,
     edited,
+    codeReply,
   ]);
 
   const body = useMemo(

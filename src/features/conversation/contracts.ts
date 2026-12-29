@@ -419,6 +419,23 @@ export type LinkPreviewRenderer = Readonly<{
         component: ComponentType<DraftLinkPreviewProps>;
       }>
   );
+/** Answers the message that holds a code block, in that message's thread. */
+export type CodeBlockReply = Readonly<{
+  /** Who the answer notifies, as shown; absent when it notifies nobody. */
+  to?: string | undefined;
+  /** Publishes `text` as the viewer's reply, mentioning `to`. Rejects when the
+   * session can't send it. */
+  send(text: string): Promise<void>;
+}>;
+export type CodeBlockProps = Readonly<{
+  code: string;
+  language: string;
+  /** Absent where the message can't be answered: previews, documents, a
+   * conversation the viewer can't write to, and older hosts. A block that
+   * offers to answer must show the viewer the text before sending it: anyone
+   * who can post can write a block. */
+  reply?: CodeBlockReply | undefined;
+}>;
 /** Presentation for a fenced code block, chosen by its info-string language.
  * The host retains the frame and copy action; failure or removal restores the code. */
 /** Renders a language-tagged fenced code block in conversations. To also reject
@@ -429,7 +446,7 @@ export type CodeBlockRenderer = Readonly<{
   id: string;
   title: string;
   matches(language: string): boolean;
-  component: ComponentType<{ code: string; language: string }>;
+  component: ComponentType<CodeBlockProps>;
   /** A control the host places before its copy action, such as expanding the block. */
   action?: ComponentType<{ code: string; language: string }> | undefined;
 }>;
