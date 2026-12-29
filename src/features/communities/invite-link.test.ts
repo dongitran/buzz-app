@@ -1,4 +1,6 @@
+import { nip19 } from "nostr-tools";
 import { expect, it } from "vitest";
+import { enteredRelayOrigin } from "./destination";
 import {
   parseInviteLink,
   parsePastedInvite,
@@ -146,3 +148,21 @@ it.each(["not a relay", "v2.relay.example/x", `wss://${code}/x`])(
     expect(pastedInviteError(input, "fallback")).toBe("fallback");
   },
 );
+
+// A made-up key: thirty-two bytes of ones.
+const privateKey = nip19.nsecEncode(new Uint8Array(32).fill(1));
+
+it.each([
+  privateKey,
+  ` ${privateKey}\n`,
+  privateKey.toUpperCase(),
+  `wss://${privateKey}`,
+  `https://${privateKey}/invite/v2.code`,
+  `<pasted>${privateKey}</pasted>`,
+])("never reads a private key as an address: case %#", (input) => {
+  expect(parsePastedInvite(input)).toBeNull();
+  expect(pastedInviteError(input, "fallback")).toBe(
+    "That’s your private key, not a community address. Never share it.",
+  );
+  expect(() => enteredRelayOrigin(input)).toThrow("Enter a wss://");
+});

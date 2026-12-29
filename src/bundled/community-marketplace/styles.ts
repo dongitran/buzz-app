@@ -77,7 +77,7 @@ a.bm-button { text-decoration: none; }
 .bm-prose pre { margin: 0 0 var(--space-3); padding: var(--space-3); overflow-x: auto; border-radius: var(--radius-control); background: var(--surface-inset); }
 .bm-prose pre code { padding: 0; background: none; }
 .bm-prose code { font-family: var(--font-mono); font-size: var(--text-body-sm); padding: 0 var(--space-1); border-radius: var(--radius-control); background: var(--surface-inset); }
-.bm-prose a, .bm-aside a { color: var(--text-link); text-decoration: underline; }
+.bm-prose a, .bm-aside a:not(.bm-button) { color: var(--text-link); text-decoration: underline; }
 .bm-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-3); margin-top: var(--space-4); }
 .bm-shots figure { margin: 0; }
 .bm-shots img { width: 100%; border-radius: var(--radius-container); border: 1px solid var(--border-standard); }

@@ -22,6 +22,7 @@ import {
 import { isTauri } from "@tauri-apps/api/core";
 import { isApplePlatform } from "../features/shortcuts/format";
 import { PreferenceRow } from "../shared/design-system/ui/PreferenceRow";
+import { webHost } from "../shared/host";
 import { Select } from "../shared/design-system/ui/Select";
 import {
   keepAwakeDelays,
@@ -46,7 +47,7 @@ const noTypes: readonly RegisteredAgentType[] = [];
 const emptyTypes = () => noTypes;
 
 export function AgentSettings({
-  agents,
+  agents: registry,
   active = true,
   navigation,
   onProvider,
@@ -62,6 +63,9 @@ export function AgentSettings({
   /** Only the macOS app can keep the computer awake. */
   keepAwakeAvailable?: boolean;
 }) {
+  // Agent settings are about the agents on this device, and a browser runs
+  // none. Who to mention is still a choice there.
+  const agents = webHost ? undefined : registry;
   const activeAgents = active ? agents : undefined;
   const mayRestart = useSyncExternalStore(
     activeAgents?.subscribe ?? noSubscribe,
@@ -94,6 +98,11 @@ export function AgentSettings({
   return (
     <section aria-labelledby="agent-settings-title">
       <Header id="agent-settings-title" title="Agent setup" />
+      {webHost && (
+        <p className="m-0 text-body-sm text-subtle">
+          Agents run in the desktop app. Set them up there.
+        </p>
+      )}
       {agents && active && (
         <AgentDefaults
           agents={agents}
@@ -116,15 +125,19 @@ export function AgentSettings({
           {agents && (
             <AutoResumePreference store={agents.storage} active={active} />
           )}
-          {types.map((type) => {
-            const Behavior = type.Behavior;
-            if (!Behavior) return null;
-            return (
-              <ContributionBoundary key={contributionKey(type)} fallback={null}>
-                <Behavior active={active} />
-              </ContributionBoundary>
-            );
-          })}
+          {agents &&
+            types.map((type) => {
+              const Behavior = type.Behavior;
+              if (!Behavior) return null;
+              return (
+                <ContributionBoundary
+                  key={contributionKey(type)}
+                  fallback={null}
+                >
+                  <Behavior active={active} />
+                </ContributionBoundary>
+              );
+            })}
           {keepAwakeAvailable && (
             <PreferenceRow
               title="Keep this Mac awake"

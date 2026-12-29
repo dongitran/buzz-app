@@ -10,7 +10,7 @@ import { Button } from "../../shared/design-system/ui/Button";
 import { communityRequest, inspectProfile, type CommunityInfo } from "./api";
 import type { Communities, PersonalProfile } from "./service";
 import { canSaveProfile, ProfileFields, profilesEqual } from "./ProfileFields";
-import { communityDestination } from "./destination";
+import { communityDestination, holdsPrivateKey } from "./destination";
 import { parsePastedInvite, pastedInviteError } from "./invite-link";
 import type { JoinForm } from "./invite-intent";
 import { nativeIdentityEnabled } from "../identity/service";
@@ -599,7 +599,10 @@ export function CommunityDialog({
                     disabled={busy}
                     value={url}
                     onChange={(e) => {
-                      setUrl(e.target.value);
+                      const value = e.target.value;
+                      // A pasted private key must not stay on screen.
+                      const secret = holdsPrivateKey(value);
+                      setUrl(secret ? "" : value);
                       setProfileDraft(undefined);
                       setDestination(undefined);
                       setCode("");
@@ -609,7 +612,7 @@ export function CommunityDialog({
                       setInfo(undefined);
                       setOriginal(undefined);
                       setProfile(client.profile);
-                      setError("");
+                      setError(secret ? pastedInviteError(value, "") : "");
                     }}
                   />
                 </Field>

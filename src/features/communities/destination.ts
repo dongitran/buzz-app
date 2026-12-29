@@ -1,8 +1,15 @@
+/** A private key pasted where an address goes would be looked up as a host
+ * name, which sends it to name servers, and be repeated in the error. */
+export function holdsPrivateKey(input: string): boolean {
+  return /(?:nsec|ncryptsec)1[02-9ac-hj-np-z]{20,}/i.test(input);
+}
+
 /** A community is a secure origin, never a credential-bearing URL or an API path. */
 export function relayOrigin(input: string): string {
   const value = input.trim();
   if (
     value.length > 2048 ||
+    holdsPrivateKey(value) ||
     !/^(?:wss|https):\/\/[^/?#\\\s@]+\/?$/i.test(value)
   )
     throw new Error(

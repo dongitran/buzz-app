@@ -7,6 +7,7 @@ import {
 } from "react";
 import { agentAvatars } from "../../features/agents/avatar-packs";
 import { identityPicture } from "../../shared/avatar-source";
+import { webHost } from "../../shared/host";
 import { bestieChat } from "../../bundled/bestie/chat";
 import { UnreadBadge } from "../../bundled/channels/UnreadBadge";
 import channelStyles from "../../bundled/channels/Channels.module.css";
@@ -94,7 +95,9 @@ export function BestieNavigationProvider({
   );
   const avatar = pack?.preview ?? preview;
   const label = agent ? (agent.managedName ?? agent.name) : undefined;
+  // The web build cannot create agents, so it does not invite it.
   const placeholder =
+    !webHost &&
     !agent &&
     active &&
     savedState.read &&

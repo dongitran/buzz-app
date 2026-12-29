@@ -70,6 +70,8 @@ import styles from "./IdentitySetup.module.css";
 import { parseFirstRunAccountSeed } from "./first-run-seed";
 import type { RepairEligibility } from "./identity-actions";
 import { JoinCommunity } from "./JoinCommunity";
+import { NewKey } from "./NewKey";
+import { webHost } from "../../shared/host";
 import { KeyImport } from "./KeyImport";
 import { KeyLost } from "./KeyLost";
 import { KeyRestore } from "./KeyRestore";
@@ -367,6 +369,7 @@ export function Welcome({
   // Buzz or Create account. Any other sign-in may be a returning user's, so an
   // account with no key pauses before a new one is made (`no-identity`).
   const intent = useRef<"new" | "returning" | undefined>(undefined);
+  const [madeKey, setMadeKey] = useState(false);
   // The canonical origin the user asked to join: before sign-in it drives the
   // discovery lookup; after setup, the Join Community page. Cleared on every
   // return to the landing or choices page.
@@ -1607,6 +1610,17 @@ export function Welcome({
         // unless a choice is saved; both disclose it. An independent
         // community import saves no backup choice: once Builderlab has a
         // session for it, `BackupConsent` decides.
+        if (madeKey)
+          return (
+            <NewKey
+              identity={identity}
+              next={nextCommunity}
+              onDone={() => {
+                setMadeKey(false);
+                completeKeyImport();
+              }}
+            />
+          );
         return (
           <KeyImport
             expectedPubkey={linked}
@@ -1670,6 +1684,16 @@ export function Welcome({
               await importKey(identity, nsec);
               completeKeyImport();
             }}
+            // The web build has no Builderlab sign-in, which makes a new
+            // person's key elsewhere, so it is made here.
+            onCreate={
+              webHost && !current && intent.current === "new"
+                ? async () => {
+                    await createKey(identity).run();
+                    setMadeKey(true);
+                  }
+                : undefined
+            }
           />
         );
     }

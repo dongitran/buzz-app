@@ -47,6 +47,12 @@ import {
 
 const desktop = vi.hoisted(() => ({ tauri: true }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => desktop.tauri }));
+const web = vi.hoisted(() => ({ on: false }));
+vi.mock("../../shared/host", () => ({
+  get webHost() {
+    return web.on;
+  },
+}));
 beforeEach(() => {
   desktop.tauri = true;
 });
@@ -310,6 +316,24 @@ describe("index parsing", () => {
 });
 
 describe("loadIndex", () => {
+  it("reads the published index from the page itself in the web build", async () => {
+    web.on = true;
+    const published = vi.fn(
+      async () => new Response(JSON.stringify(rawIndex([rawListing()]))),
+    );
+    vi.stubGlobal("fetch", published);
+    const request = vi.fn();
+    const result = await loadIndex({ request } as never);
+    web.on = false;
+    vi.unstubAllGlobals();
+    expect(result.live).toBe(true);
+    expect(published).toHaveBeenCalledWith(
+      INDEX_URL,
+      expect.objectContaining({ credentials: "omit" }),
+    );
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it("reads the published index", async () => {
     const { request, calls } = hostWith({ index: rawIndex([rawListing()]) });
     const result = await loadIndex({ request } as never);
@@ -1202,6 +1226,22 @@ describe("on the web host", () => {
     ).toBeGreaterThan(1);
   });
 
+  it("lets the web build check a repository, which it can ask GitHub about", async () => {
+    web.on = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(rawIndex([rawListing()])))),
+    );
+    await webPage();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add your plugin" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Add your plugin" });
+    expect(within(dialog).getByRole("button", { name: "Check" })).toBeTruthy();
+    web.on = false;
+    vi.unstubAllGlobals();
+  });
+
   it("explains that checking a repository needs the desktop app", async () => {
     const { net } = await webPage();
     fireEvent.click(
@@ -1298,6 +1338,29 @@ describe("privacy", () => {
 
 describe("Add your plugin", () => {
   const RAW = "https://raw.githubusercontent.com/octo/plug/main";
+
+  it("checks a repository from the page itself in the web build", async () => {
+    web.on = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.startsWith("https://api.github.com/")
+          ? new Response(JSON.stringify({ private: false }))
+          : new Response(JSON.stringify({ id: "octo.plug", name: "Plug" })),
+      ),
+    );
+    const request = vi.fn();
+    const checked = await checkSource({ request } as never, {
+      owner: "octo",
+      repo: "plug",
+      path: "",
+    });
+    web.on = false;
+    vi.unstubAllGlobals();
+    expect(checked).toMatchObject({ ok: true, source: { id: "octo.plug" } });
+    expect(request).not.toHaveBeenCalled();
+  });
+
   type Route = { status: number; body?: string } | Error;
   function submitHost(overrides: Record<string, Route> = {}) {
     const routes: Record<string, Route> = {

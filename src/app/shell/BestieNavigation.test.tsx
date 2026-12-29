@@ -46,6 +46,13 @@ import { ChannelNavigationProvider } from "../../features/channel-navigation/Cha
 import type { Navigation } from "../../features/navigation/controller";
 import { PageSearch } from "./PageSearch";
 
+const host = vi.hoisted(() => ({ web: false }));
+vi.mock("../../shared/host", () => ({
+  get webHost() {
+    return host.web;
+  },
+}));
+
 beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",
@@ -61,6 +68,7 @@ beforeEach(() => {
 });
 const disposals: (() => void)[] = [];
 afterEach(() => {
+  host.web = false;
   cleanup();
   for (const dispose of disposals.splice(0)) dispose();
   localStorage.clear();
@@ -198,6 +206,22 @@ it("shows the creation invitation in navigation, then follows the configured Bes
   const fizzRow = await screen.findByRole("button", { name: "Fizz" });
   expect(fizzRow.querySelector("img")).toBeNull();
   expect(fizzRow).toHaveTextContent("F");
+});
+
+it("does not invite agent creation in the web build", async () => {
+  host.web = true;
+  const f = await fixture();
+  render(
+    <BestieNavigationProvider pages={[page]} relay={f.relay}>
+      <PageNavigation pages={[page]} selected={page.key} onSelect={() => {}} />
+    </BestieNavigationProvider>,
+  );
+  // The desktop build shows its invitation once the saved choice is read.
+  await act(async () => {});
+  expect(screen.getByRole("button", { name: "Bestie" })).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Create an agent" }),
+  ).not.toBeInTheDocument();
 });
 
 it("shows the Bestie's published profile picture over its agent definition art", async () => {

@@ -2,6 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { nip19 } from "nostr-tools";
 import { afterEach, expect, it, vi } from "vitest";
 import { CommunityLanding } from "./CommunityLanding";
 import type { Communities } from "./service";
@@ -131,6 +132,25 @@ it.each(["relay.example", "v2.dev"])(
     );
   },
 );
+
+it("clears a private key as soon as it is pasted, says what it is and looks nothing up", async () => {
+  const user = userEvent.setup();
+  vi.mocked(communityRequest).mockClear();
+  landing();
+  const input = screen.getByLabelText("Invite link or community URL");
+  await user.click(input);
+  // A made-up key: thirty-two bytes of ones.
+  await user.paste(nip19.nsecEncode(new Uint8Array(32).fill(1)));
+  expect(
+    await screen.findByText(
+      "That’s your private key, not a community address. Never share it.",
+    ),
+  ).toBeVisible();
+  expect(input).toHaveValue("");
+  expect(screen.getByRole("button", { name: "Join" })).toBeDisabled();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(communityRequest).not.toHaveBeenCalled();
+});
 
 it("asks for an invite link or community URL when the pasted value is neither", async () => {
   const user = userEvent.setup();

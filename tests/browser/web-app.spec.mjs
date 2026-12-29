@@ -1,0 +1,250 @@
+// The web build as a person uses it: the built page, `web-host/` and a relay,
+// with no desktop host and no development broker.
+import { generateSecretKey, getPublicKey, nip19 } from "nostr-tools";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  gripTipKey,
+  sidebarTourKey,
+} from "../../src/bundled/channels/seen-keys.ts";
+import { expect, test as base } from "./playwright-test.mjs";
+import { build, preview } from "./vite-server.mjs";
+import { createWebRelay } from "./web-relay.mjs";
+
+const RELAY = "https://relay.example.org";
+const configFile = fileURLToPath(
+  new URL("../../vite.web.config.ts", import.meta.url),
+);
+
+const test = base.extend({
+  site: [
+    async ({ browserName: _browser }, use) => {
+      const outDir = await mkdtemp(join(tmpdir(), "buzz-web-build-"));
+      const config = { configFile, logLevel: "error", build: { outDir } };
+      await build(config);
+      const server = await preview({
+        ...config,
+        preview: { host: "127.0.0.1", port: 0 },
+      });
+      await use(`http://127.0.0.1:${server.httpServer.address().port}/`);
+      await server.close();
+      await rm(outDir, { recursive: true, force: true });
+    },
+    { scope: "worker", timeout: 120_000 },
+  ],
+  // Made up for this run; no journey ever handles a real person's key.
+  secret: async ({ browserName: _browser }, use) => {
+    await use(generateSecretKey());
+  },
+  relay: async ({ context, secret }, use) => {
+    // The sidebar tour and grip tip open over conversations, so these journeys
+    // start as someone who has seen them.
+    await context.addInitScript(
+      ({ viewer, keys }) => {
+        for (const key of keys)
+          localStorage.setItem(`buzz.seen.v1:${viewer}:${key}`, "1");
+      },
+      { viewer: getPublicKey(secret), keys: [sidebarTourKey, gripTipKey] },
+    );
+    const relay = createWebRelay(RELAY, secret);
+    await relay.serve(context);
+    await use(relay);
+  },
+});
+
+async function signIn(page, site, secret) {
+  await page.goto(site);
+  await page.getByRole("button", { name: "I’ve used Buzz before" }).click();
+  await page.getByRole("button", { name: /Use my private key/ }).click();
+  await page.getByLabel("Private key (nsec)").fill(nip19.nsecEncode(secret));
+  await page.getByRole("button", { name: "Continue with this key" }).click();
+}
+
+async function joinCommunity(page) {
+  await page
+    .getByRole("textbox", { name: /Community (address|URL)|community URL/ })
+    .fill(RELAY);
+  await page.getByRole("button", { name: /^(Join|Continue)$/ }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Actions for general" }).waitFor();
+}
+
+async function openSettings(page, section) {
+  await page.getByRole("button", { name: "Your profile" }).click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await page.getByRole("button", { name: section, exact: true }).click();
+}
+
+/** Every key record the web host holds on this device. */
+const storedKeys = (page) =>
+  page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const open = indexedDB.open("buzz-web-identity");
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    if (!db.objectStoreNames.contains("keys")) return 0;
+    const count = await new Promise((resolve) => {
+      const read = db.transaction("keys").objectStore("keys").count();
+      read.onsuccess = () => resolve(read.result);
+    });
+    db.close();
+    return count;
+  });
+
+test.describe("The web app", () => {
+  test("User can sign in with their key, join a community and send a message", async ({
+    page,
+    site,
+    secret,
+    relay,
+  }) => {
+    await signIn(page, site, secret);
+    await joinCommunity(page);
+    await page
+      .getByRole("button", { name: /^general/ })
+      .first()
+      .click();
+    await page.getByRole("textbox", { name: /Message/ }).fill("Hello, web");
+    await page.getByRole("button", { name: "Send message" }).click();
+
+    await expect(page.getByText("Hello, web").first()).toBeVisible();
+    await expect.poll(() => relay.messages().length).toBe(1);
+    expect(relay.messages()[0].pubkey).toBe(getPublicKey(secret));
+    expect(await page.evaluate(() => [...window.__buzzWebUnhandled])).toEqual(
+      [],
+    );
+    // The key is kept sealed; nothing readable holds it.
+    const readable = await page.evaluate(() =>
+      JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
+    );
+    expect(readable).not.toContain(nip19.nsecEncode(secret));
+  });
+
+  test("User can start without a key, save the new one and join", async ({
+    page,
+    site,
+    relay,
+  }) => {
+    await page.goto(site);
+    await page.getByRole("button", { name: "I’m new to Buzz" }).click();
+    await page
+      .getByRole("textbox", { name: /Community (address|URL)|community URL/ })
+      .fill(RELAY);
+    await page.getByRole("button", { name: /^(Join|Continue)$/ }).click();
+    await page.getByRole("button", { name: "Create my key" }).click();
+
+    const onward = page.getByRole("button", { name: "Continue", exact: true });
+    await expect(onward).toBeDisabled();
+    await page.getByRole("button", { name: "Reveal private key" }).click();
+    const shown = page.getByRole("textbox", { name: "Private key (nsec)" });
+    await expect(shown).toHaveValue(/^nsec1[02-9ac-hj-np-z]{58}$/);
+    const key = await shown.inputValue();
+    await page.getByRole("checkbox", { name: "I have my key" }).check();
+    await onward.click();
+    await page.getByRole("button", { name: "Join", exact: true }).click();
+    await page
+      .getByRole("textbox", { name: /name/i })
+      .first()
+      .fill("New Person");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+
+    await expect(
+      page.getByRole("button", { name: "Your profile" }),
+    ).toBeVisible();
+    await expect.poll(() => relay.newcomers()).toContain("New Person");
+    expect(await storedKeys(page)).toBe(1);
+    const readable = await page.evaluate(() =>
+      JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
+    );
+    expect(readable).not.toContain(key);
+    await expect(page.locator("body")).not.toContainText(key);
+  });
+
+  test("User can download a file again after downloading it", async ({
+    page,
+    site,
+    secret,
+    relay,
+  }) => {
+    relay.postFile();
+    await signIn(page, site, secret);
+    await joinCommunity(page);
+    await page
+      .getByRole("button", { name: /^general/ })
+      .first()
+      .click();
+    const card = page.getByRole("button", { name: /notes\.txt$/ }).first();
+    for (let turn = 0; turn < 2; turn++) {
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        card.click(),
+      ]);
+      expect(download.suggestedFilename()).toBe("notes.txt");
+      expect(await readFile(await download.path(), "utf8")).toBe(
+        "quarterly notes",
+      );
+    }
+    // The browser says nothing about where the file went, so nothing to open.
+    await expect(card).toHaveAccessibleName("Download notes.txt");
+    await expect(page.getByText(/Couldn’t/)).toHaveCount(0);
+  });
+
+  test("User can't send their private key anywhere as a community address", async ({
+    page,
+    site,
+    secret,
+    relay,
+  }) => {
+    const key = nip19.nsecEncode(secret);
+    const asked = [];
+    page.on("request", (request) => asked.push(request.url()));
+    await signIn(page, site, secret);
+    const address = page.getByRole("textbox", {
+      name: /Community (address|URL)|community URL/,
+    });
+    await address.fill(key);
+
+    await expect(
+      page.getByText("That’s your private key, not a community address."),
+    ).toBeVisible();
+    await expect(address).toHaveValue("");
+    await expect(
+      page.getByRole("button", { name: /^(Join|Continue)$/ }),
+    ).toBeDisabled();
+    await expect(page.locator("body")).not.toContainText(key);
+    expect(asked.filter((url) => url.includes(key.slice(0, 20)))).toEqual([]);
+    expect(relay.requested).toEqual([]);
+  });
+
+  test("User can sign out and leave no key on the device", async ({
+    page,
+    context,
+    site,
+    secret,
+    relay: _relay,
+  }) => {
+    await context.grantPermissions([]);
+    await signIn(page, site, secret);
+    await joinCommunity(page);
+    await openSettings(page, "Identity");
+    await page.getByRole("button", { name: "More options" }).click();
+    await page.getByRole("button", { name: "Remove from device" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByRole("button", { name: "Reveal private key" }).click();
+    await dialog.getByRole("checkbox", { name: "I have my key" }).check();
+    await dialog
+      .getByRole("checkbox", { name: /Also erase everything/ })
+      .check();
+    await dialog.getByRole("textbox").last().fill("erase all my data");
+    await dialog.getByRole("button", { name: "Remove and erase data" }).click();
+
+    await expect(
+      page.getByRole("button", { name: "I’ve used Buzz before" }),
+    ).toBeVisible();
+    expect(page.url()).toBe(site);
+    expect(await storedKeys(page)).toBe(0);
+  });
+});

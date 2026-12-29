@@ -1,4 +1,5 @@
 import { ReadError, transientStatus } from "../../features/relay/errors";
+import { webHost } from "../../shared/host";
 import type { GitHubReference } from "./references";
 
 export type Branch = { label: string; url?: string | undefined };
@@ -74,6 +75,13 @@ type ResponseData = {
   default_branch?: string;
 };
 
+/** What a public read says about a link it can't see. A browser has no `gh`
+ * to sign in with, so the web build doesn't send anyone looking for one. */
+export const privateOrUnavailable = () =>
+  webHost
+    ? "This is private or unavailable. The web app reads public repositories only; open it on GitHub."
+    : "This is private or unavailable. Sign in to the gh CLI to see private repositories, or open it on GitHub.";
+
 /** GitHub refused a public read for this hour's limit; `resetAt` is when it
  * lifts, by its `x-ratelimit-reset` header, or an hour on without one. */
 export class GitHubRateLimited extends Error {
@@ -121,10 +129,7 @@ export async function loadGitHubDetails(
     },
   );
   if (!response.ok) {
-    if (response.status === 404)
-      throw new Error(
-        "This is private or unavailable. Sign in to the gh CLI to see private repositories, or open it on GitHub.",
-      );
+    if (response.status === 404) throw new Error(privateOrUnavailable());
     if (response.status === 403 || response.status === 429)
       throw new GitHubRateLimited(
         Number(response.headers.get("x-ratelimit-reset")) * 1000 ||

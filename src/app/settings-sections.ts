@@ -3,6 +3,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { nativeBuilderlab } from "../bundled/builderlab/session";
 import { developerMode } from "../features/developer/mode";
+import { webHost } from "../shared/host";
 import {
   DeviceMobileIcon,
   BellIcon,
@@ -192,7 +193,8 @@ export function settingsSections(
         ...cards
           .filter((card) => card.group === "App")
           .map((card) => section(card)),
-        ...app.filter((item) => item.id === "updates"),
+        // A web page is updated by loading it again.
+        ...(webHost ? [] : app.filter((item) => item.id === "updates")),
         ...(developerMode ? [developer] : []),
       ],
     },

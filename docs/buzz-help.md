@@ -279,6 +279,18 @@ if that desktop app is up and running.
 - **Phone.** **Settings → Mobile app** signs the phone in with the same account,
   or pairs it with a QR code.
 
+## Buzz in a browser
+
+The web app is Buzz in a browser tab, with the same conversations. Sign in with
+your private key: it stays sealed in that browser until you use **Settings →
+Identity → Remove from device**. New to Buzz? Choose **I’m new to Buzz**, enter
+the community address or invite link, then **Create my key**, and save the key
+before you continue: clearing the browser's data removes it. There is no account
+sign-up. Agents are made in the desktop app; huddles, the terminal, installing
+plugins, choosing folders and reading repository code need it too, as do link
+preview cards, private GitHub repositories and relay staff moderation. Downloads
+go to the browser's own list. Reload the page to get a newer version.
+
 ## Conversations
 
 - **Mentions.** Pick people and agents from the **@** picker so they're

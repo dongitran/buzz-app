@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { webHost } from "../../shared/host";
 import { createBackupStatus } from "./backup";
 
 export type BackupChoice = Readonly<{
@@ -275,6 +276,7 @@ export function createIdentity() {
 }
 export type Identity = ReturnType<typeof createIdentity>;
 export const nativeIdentityEnabled = () =>
-  isTauri() &&
-  /Mac|Win|Linux/i.test(navigator.platform) &&
-  import.meta.env.VITE_BUZZ_LIVE !== "1";
+  webHost ||
+  (isTauri() &&
+    /Mac|Win|Linux/i.test(navigator.platform) &&
+    import.meta.env.VITE_BUZZ_LIVE !== "1");

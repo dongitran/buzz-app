@@ -67,6 +67,7 @@ const nonIconDependencies = new Set([
   "mdast-util-gfm-table",
   "mdast-util-gfm-task-list-item",
   "mdast-util-to-markdown",
+  "mediabunny", // Media container reader and writer for web uploads, not an icon library.
   "micromark-extension-gfm",
   "micromark-extension-gfm-footnote",
   "micromark-extension-gfm-strikethrough",
@@ -94,6 +95,7 @@ const nonIconDependencies = new Set([
   "tailwindcss",
   "typescript",
   "undici",
+  "uqr", // Encodes the web app's pairing QR code, not an icon library.
   "virtua",
   "vite",
   "vitest",

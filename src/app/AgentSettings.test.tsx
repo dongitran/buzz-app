@@ -19,7 +19,15 @@ import {
   setKeepAwakePreference,
 } from "../features/agents/keep-awake";
 
+const host = vi.hoisted(() => ({ web: false }));
+vi.mock("../shared/host", () => ({
+  get webHost() {
+    return host.web;
+  },
+}));
+
 afterEach(() => {
+  host.web = false;
   cleanup();
   vi.restoreAllMocks();
   setRememberAgentsPreference(true);
@@ -122,6 +130,29 @@ it("shows the base instructions, kept in the agents' storage", async () => {
   await waitFor(() =>
     expect(ownerChoices(storage)).toEqual({ progress: { mode: "off" } }),
   );
+});
+
+it("offers no settings for agents on this device in the web build, which runs none", () => {
+  host.web = true;
+  const snapshot = { status: "ready", running: [] };
+  const types: never[] = [];
+  const agents = {
+    subscribe: () => () => {},
+    types: () => types,
+    snapshot: () => snapshot,
+    storage: localStore(),
+  } as unknown as Agents;
+  render(<AgentSettings keepAwakeAvailable={false} agents={agents} />, {
+    wrapper: ToastProvider,
+  });
+  expect(
+    screen.getByRole("switch", { name: "Remember mentioned agents" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("switch", {
+      name: "Resume interrupted agents automatically",
+    }),
+  ).not.toBeInTheDocument();
 });
 
 it("resumes interrupted agents without asking only once chosen, kept in the agents' storage", async () => {

@@ -1,5 +1,5 @@
 import type { Context } from "@deepseek-ai/cordis";
-import { LISTING_REPOSITORY } from "./catalog";
+import { LISTING_REPOSITORY, publicRead } from "./catalog";
 
 type Host = Context["host"];
 
@@ -78,7 +78,7 @@ const where = (path: string) =>
   path ? `the ${path} folder` : "the repository root";
 
 async function get(host: Host, url: string, method: "GET" | "HEAD" = "GET") {
-  return host.request({
+  return publicRead(host, {
     url,
     method,
     headers: {

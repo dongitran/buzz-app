@@ -3,6 +3,7 @@ import { ResolvePull } from "./ResolvePull";
 import type { PullChecklist as Checklist } from "./pull";
 import { Button } from "../../shared/design-system/ui/Button";
 import { ToastNotice } from "../../shared/design-system/ui/Toast";
+import { webHost } from "../../shared/host";
 import { Tabs } from "../../shared/design-system/ui/Tabs";
 import {
   useCallback,
@@ -1034,9 +1035,11 @@ function ObjectPanel({
                   )}
                   {!(gh && typeof loaded === "object" && loaded.checklist) && (
                     <p className={styles.conversationNote}>
-                      {filesUrl
-                        ? "Sign in to the gh CLI to view file changes here. "
-                        : "This conversation isn't shown here. "}
+                      {!filesUrl
+                        ? "This conversation isn't shown here. "
+                        : webHost
+                          ? "File changes are shown in the desktop app. "
+                          : "Sign in to the gh CLI to view file changes here. "}
                       <a
                         className={inlineStyles.link}
                         href={filesUrl ?? link}
@@ -1087,7 +1090,9 @@ function ObjectPanel({
         <p className={styles.note}>
           {loaded.signedIn
             ? "Read with your gh sign-in."
-            : "Public GitHub data · Sign in to the gh CLI to see private repositories and merge from here."}
+            : webHost
+              ? "Public GitHub data · Private repositories and merging need the desktop app."
+              : "Public GitHub data · Sign in to the gh CLI to see private repositories and merge from here."}
         </p>
       )}
       {openFailed && (

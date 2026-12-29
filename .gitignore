@@ -32,6 +32,7 @@ tests/fixtures/design-system/flake-selection-*/
 !.env.example
 
 dist-author/
+dist-web/
 dist-plugins/
 
 # Leftover generated v1 runtime resources from older checkouts.

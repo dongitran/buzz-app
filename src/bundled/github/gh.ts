@@ -11,6 +11,7 @@ import {
   type Host,
   type HostProcessOptions,
 } from "../../features/host/service";
+import { webHost } from "../../shared/host";
 
 /** `gh` cannot be used here: no desktop, not installed, or not signed in. */
 export class GhUnavailable extends Error {}
@@ -182,9 +183,14 @@ async function runGh(
   return finish(process);
 }
 
+/** How to start `gh` here. A browser runs no programs, so the web build reads
+ * GitHub's public API without trying to. */
+const programs = (host: Pick<Host, "spawn">) =>
+  webHost ? undefined : host.spawn?.bind(host);
+
 /** A GraphQL client for `host`, or undefined where processes cannot run. */
 export function gitHubCli(host: Pick<Host, "spawn">): GitHubCli | undefined {
-  const spawn = host.spawn?.bind(host);
+  const spawn = programs(host);
   if (!spawn) return undefined;
   return async <T>(
     query: string,
@@ -230,7 +236,7 @@ export const MAX_DIFF_CHARS = 1_000_000;
  * processes cannot run. Comparing the base branch with the head commit, not
  * the pull request, pins the diff to the head a review will name. */
 export function gitHubDiff(host: Pick<Host, "spawn">): GitHubDiff | undefined {
-  const spawn = host.spawn?.bind(host);
+  const spawn = programs(host);
   if (!spawn) return undefined;
   return async ({ repository, base, head, merged }, signal, room) => {
     if (

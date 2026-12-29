@@ -16,6 +16,13 @@ import type { RelaySession } from "../../features/relay/session";
 import { useFirstAgentWelcome } from "./FirstAgentWelcome";
 import { BestieChooser } from "./BestieChooser";
 
+const host = vi.hoisted(() => ({ web: false }));
+vi.mock("../../shared/host", () => ({
+  get webHost() {
+    return host.web;
+  },
+}));
+
 vi.mock("../agents/AgentCreateDialog", () => ({
   AgentCreateDialog: ({
     onCreated,
@@ -29,6 +36,7 @@ vi.mock("../agents/AgentCreateDialog", () => ({
 }));
 
 afterEach(() => {
+  host.web = false;
   cleanup();
   localStorage.clear();
 });
@@ -434,4 +442,15 @@ it("does not welcome a new agent as the first when an existing identity is archi
   cleanup();
   render(<WelcomeEvidence />);
   expect(screen.getByLabelText("creation welcome")).toHaveTextContent("none");
+});
+
+it("offers no agent creation in the web build, which runs no agents", () => {
+  host.web = true;
+  fixture(async () => {}, []).mount();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "Create one in the desktop app.",
+  );
+  expect(
+    screen.queryByRole("button", { name: /create (an )?agent/i }),
+  ).not.toBeInTheDocument();
 });

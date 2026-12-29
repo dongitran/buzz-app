@@ -1,5 +1,6 @@
 import type { Context } from "@deepseek-ai/cordis";
 import snapshot from "./fixtures/index.json";
+import { webHost } from "../../shared/host";
 
 export type Media = Readonly<{ url: string; type?: string; caption?: string }>;
 export type SetupStep = Readonly<{
@@ -193,12 +194,37 @@ export const bundledIndex: Index = parseIndex(snapshot) ?? {
   plugins: [],
 };
 
+/** Reads a public address. The web build has no native request broker, but
+ * any origin may read what the marketplace asks for, so there the page reads it
+ * itself. */
+export async function publicRead(
+  host: Context["host"],
+  input: {
+    url: string;
+    method?: "GET" | "HEAD";
+    headers?: Record<string, string>;
+    timeoutMs: number;
+  },
+): Promise<{ status: number; body: string }> {
+  if (!webHost) return host.request(input);
+  const { url, timeoutMs, ...init } = input;
+  const response = await fetch(url, {
+    ...init,
+    credentials: "omit",
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  return { status: response.status, body: await response.text() };
+}
+
 export async function loadIndex(
   host: Context["host"] | undefined,
 ): Promise<{ index: Index; live: boolean }> {
   if (!host) return { index: bundledIndex, live: false };
   try {
-    const response = await host.request({ url: INDEX_URL, timeoutMs: 8000 });
+    const response = await publicRead(host, {
+      url: INDEX_URL,
+      timeoutMs: 8000,
+    });
     if (response.status !== 200) throw new Error(`index ${response.status}`);
     const index = parseIndex(JSON.parse(response.body));
     if (!index) throw new Error("invalid index");
