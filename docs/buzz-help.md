@@ -863,7 +863,9 @@ go to the browser's own list. Reload the page to get a newer version.
   gave its own folder works there, and a change to a conversation's
   instructions starts a new session on its next turn. The agent's **History**
   tab replays a session only when the harness supports it. A custom ACP agent
-  starts with only its own environment list, never the device list.
+  starts with only its own environment list, never the device list. If **Check** says the harness needs you to sign in, its **Sign in** buttons
+  start the harness's own sign-in, usually in your browser; **Cancel** stops it. A harness Buzz can't sign
+  in needs its own sign-in command, run in a terminal.
 - **Auto models.** Some builds add choices such as **Auto Balanced** to the
   Model menu of Claude Code, Codex and Goose agents. Before each new turn, the build
   picks a model and thinking level for that message, and the turn's activity
@@ -935,8 +937,9 @@ Each spoken line posts to the transcript after a second of quiet.
 Workflows are a plugin, off by default. A workflow belongs to a channel and
 runs on a message, reaction, schedule or webhook. It starts disabled, and only
 its author can edit, enable or run it. Your agents follow only workflows that
-you or your agents own. Plugins can add other views of the Workflows page, and
-Buzz remembers which one you pick.
+you or your agents own. Plugins can add other views of the Workflows page. Pick
+one with **Change view** in the page header; Buzz remembers your pick on this
+device. Until you pick, a plugin's view may show first.
 
 ### Webhook workflows
 
@@ -1238,7 +1241,13 @@ the decision; agents can read recent decisions with `smart_routing_log`.
 ## Connecting other tools
 
 - **The `buzz` CLI** comes with the desktop app. `buzz auth desktop pair` asks
-  you to **Allow** it, and then it can read and post as you.
+  you to **Allow** it, and then it can read as you, sign you in for actions such
+  as git pushes and invites, and send your agents control messages, such as
+  stopping a turn. It can post as you, set your status, archive conversations or
+  start workflows and jobs only if you check **Can post as you** in that
+  approval, which starts unchecked; to post otherwise, use an agent identity.
+  **Settings → Security** shows which tools can post. Tools paired before this
+  option existed can still post.
 - **External apps** connect from the app's side: you approve them in Buzz, for
   one community and agent, and they get that agent's full access. Approve only
   setups you started.
