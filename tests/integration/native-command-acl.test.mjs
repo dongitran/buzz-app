@@ -30,6 +30,12 @@ const windowScoped = new Map([
   ["plugin_host_secret_cancel", secretEntry],
 ]);
 
+// Commands that only the web build's host answers, by the file that answers
+// them. The desktop app never calls one, so its manifest must not declare it.
+const webOnly = new Map([
+  ["community_directory", "web-host/directory/commands.ts"],
+]);
+
 function* sources(directory) {
   for (const entry of readdirSync(new URL(directory, root), {
     withFileTypes: true,
@@ -51,6 +57,18 @@ test("literal frontend IPC commands are declared and allowed by their capability
       /\binvoke(?:<[^;]*?>)?\(\s*["']([a-z_]+)["']/g,
     )) {
       found.add(command);
+      const webHost = webOnly.get(command);
+      if (webHost) {
+        assert.ok(
+          !commands.has(command),
+          `${command} is not a desktop command`,
+        );
+        assert.ok(
+          read(webHost).includes(`${command}:`),
+          `${webHost} must answer ${command}`,
+        );
+        continue;
+      }
       assert.ok(
         commands.has(command),
         `${path}: ${command} missing from AppManifest`,
