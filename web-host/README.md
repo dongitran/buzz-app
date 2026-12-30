@@ -37,12 +37,30 @@ Serve `dist-web/` over HTTPS at the root of its own origin:
   the newest build; hashed files under `assets/` may be cached forever.
 - An unknown path outside `assets/` and `__buzz-media/` answers `index.html`.
 - `__buzz-media/` is answered by the service worker; the server answers 404.
+- `__buzz-communities` is optional. See [Community directory](#community-directory).
 
 A relay's CORS answer must allow the page's origin and the `Authorization`
 request header. The Fetch standard wants that header listed by name; browsers
 still accept a `*`. Nothing has to be exposed: a relay that names its origins
 may hide `Content-Range`, so for a part of a video or audio file the media
 worker asks the file's length with `HEAD` and states the range itself.
+
+## Community directory
+
+A deployment can tell the app which communities a person belongs to, so that
+they need no invite link for each. When the app opens, the web host asks
+`__buzz-communities` on its own origin with `GET` and a NIP-98 signature of the
+person's key (`u` is that address). The app takes this answer and ignores any
+other, so a server without a directory needs nothing:
+
+```json
+{ "communities": ["https://relay.example.org"] }
+```
+
+The answer must name only communities of the signer, and verify the signature
+first. The app adds each listed community once per device and key, without
+connecting to it, and never removes one. The relay still decides who is a
+member.
 
 ## Limits
 

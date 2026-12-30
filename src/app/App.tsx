@@ -108,6 +108,8 @@ import {
   behindActiveOverlay,
 } from "../shared/design-system/overlayLayer";
 import { LegacyCommunityImport } from "../features/communities/LegacyCommunityImport";
+import { DirectoryCommunities } from "../features/communities/DirectoryCommunities";
+import { webHost } from "../shared/host";
 import {
   LaunchSignIn,
   SignInEnding,
@@ -145,6 +147,9 @@ export function App({ services }: { services: AppServices }) {
           >
             <LaunchSignIn identity={services.federatedIdentity}>
               <ConnectedApp services={services} />
+              {webHost && (
+                <DirectoryCommunities communities={services.communities} />
+              )}
               {!launching && (
                 <LegacyCommunityImport communities={services.communities} />
               )}
