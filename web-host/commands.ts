@@ -1,4 +1,5 @@
 /** Every command the web host answers, in the native host's names. */
+import { directoryCommands } from "./directory/commands";
 import { followSignOut, identityCommands } from "./identity/commands";
 import { browserRecords } from "./identity/records";
 import { createVault, type Vault } from "./identity/vault";
@@ -45,6 +46,7 @@ export function webCommands(vault: Vault): Commands {
     ...socketCommands,
     ...mediaCommands(vault),
     ...pairingCommands(vault),
+    ...directoryCommands(vault),
     ...platformCommands,
   };
 }

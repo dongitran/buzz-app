@@ -123,6 +123,25 @@ test.describe("The web app", () => {
     expect(readable).not.toContain(nip19.nsecEncode(secret));
   });
 
+  test("User can sign in and find the communities their directory lists", async ({
+    page,
+    site,
+    secret,
+    relay: _relay,
+  }) => {
+    const signed = [];
+    await page.route(`${site}__buzz-communities`, (route) => {
+      signed.push(route.request().headers().authorization);
+      return route.fulfill({ json: { communities: [RELAY] } });
+    });
+    await signIn(page, site, secret);
+
+    await expect(
+      page.getByRole("button", { name: "Actions for general" }),
+    ).toBeVisible();
+    expect(signed[0]).toMatch(/^Nostr /);
+  });
+
   test("User can start without a key, save the new one and join", async ({
     page,
     site,
