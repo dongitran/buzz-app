@@ -4,12 +4,24 @@ import {
   type ParseResult,
   Renderer,
 } from "@openuidev/react-lang";
-import { useCallback, useState } from "react";
+import {
+  defaultDarkTheme,
+  defaultLightTheme,
+  ThemeProvider,
+} from "@openuidev/react-components/theme";
+import "@openuidev/react-ui/components.css";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import type { CodeBlockProps } from "../../features/conversation/contracts";
 import { library } from "./library";
 import styles from "./OpenUI.module.css";
 import { ReplyDialog } from "./ReplyDialog";
-import { answerText, CanReply, webAddress } from "./values";
+import {
+  answerText,
+  CanReply,
+  formAnswers,
+  formFields,
+  webAddress,
+} from "./values";
 
 /** Past this a block is shown as code: drawing it would stall the thread. */
 const LONGEST_BLOCK = 100_000;
@@ -25,6 +37,33 @@ function missingParts(result: ParseResult): string[] {
     ...unresolved.map((name) => `“${name}” is used and never defined`),
     ...(incomplete ? ["The block ends before it is complete"] : []),
   ];
+}
+
+/** OpenUI names "Inter" in each of its text styles; the app's copy of that font
+ * is called "Inter Variable". */
+const inAppFont = (theme: typeof defaultLightTheme) =>
+  Object.fromEntries(
+    Object.entries(theme).map(([name, value]) => [
+      name,
+      typeof value === "string"
+        ? value.replace('"Inter"', '"Inter Variable", "Inter"')
+        : value,
+    ]),
+  );
+const LIGHT = inAppFont(defaultLightTheme);
+const DARK = inAppFont(defaultDarkTheme);
+
+/** The mode the app is showing, which is not always the system's: OpenUI's own
+ * stylesheet would follow the system. */
+const colorMode = () =>
+  document.documentElement.dataset.colorMode === "dark" ? "dark" : "light";
+
+function followColorMode(changed: () => void) {
+  const observer = new MutationObserver(changed);
+  observer.observe(document.documentElement, {
+    attributeFilter: ["data-color-mode"],
+  });
+  return () => observer.disconnect();
 }
 
 function Source({ code }: { code: string }) {
@@ -49,11 +88,15 @@ function Notice({ code, reasons }: { code: string; reasons: string[] }) {
   );
 }
 
-export default function OpenUIBlock({ code, reply }: CodeBlockProps) {
+/** What the drawn card says about itself, and the reply one of its buttons is
+ * waiting to have confirmed. */
+function useCard() {
   const [drawn, setDrawn] = useState<{ empty: boolean; reasons: string[] }>();
   const [pending, setPending] = useState<string>();
+  const card = useRef<unknown>(null);
   const read = useCallback((result: ParseResult | null) => {
     if (!result) return;
+    card.current = result.root;
     const reasons = [...new Set(missingParts(result))];
     const empty = !result.root && !result.rootExpression;
     setDrawn({ empty, reasons });
@@ -62,22 +105,45 @@ export default function OpenUIBlock({ code, reply }: CodeBlockProps) {
     if (event.type === BuiltinActionType.OpenUrl) {
       const url = webAddress(event.params.url);
       if (url) window.open(url.href, "_blank", "noopener,noreferrer");
-    } else if (event.type === BuiltinActionType.ContinueConversation)
-      setPending(answerText(event.humanFriendlyMessage, event.formState));
+    } else if (event.type === BuiltinActionType.ContinueConversation) {
+      // Outside a form the state holds the block's own variables.
+      const { formName, formState, humanFriendlyMessage } = event;
+      const answers = formName
+        ? formAnswers(formState?.[formName], formFields(card.current, formName))
+        : {};
+      setPending(answerText(humanFriendlyMessage, answers));
+    }
   }, []);
+  return { drawn, pending, setPending, read, act };
+}
+
+export default function OpenUIBlock({ code, reply }: CodeBlockProps) {
+  const { drawn, pending, setPending, read, act } = useCard();
+  const mode = useSyncExternalStore(followColorMode, colorMode);
   if (code.length > LONGEST_BLOCK) return <Source code={code} />;
   return (
-    <div className={styles.block}>
-      <CanReply value={!!reply}>
-        <Renderer
-          response={code}
-          library={library}
-          onAction={act}
-          onParseResult={read}
-          // Nothing about a message leaves the app.
-          publishObservability={false}
-        />
-      </CanReply>
+    // The marker keeps the app's and the message body's base styles off the
+    // card, which would otherwise repaint OpenUI's buttons.
+    <div className={styles.block} data-buzz-ui="">
+      <ThemeProvider
+        mode={mode}
+        lightTheme={LIGHT}
+        darkTheme={DARK}
+        cssSelector={`.${styles.block}`}
+      >
+        <CanReply value={!!reply}>
+          <Renderer
+            // Agents' messages can carry a word joiner after "@", so that it
+            // mentions nobody; OpenUI would not know `@ToAssistant` with it.
+            response={code.replaceAll("@\u2060", "@")}
+            library={library}
+            onAction={act}
+            onParseResult={read}
+            // Nothing about a message leaves the app.
+            publishObservability={false}
+          />
+        </CanReply>
+      </ThemeProvider>
       {drawn?.empty ? (
         <Source code={code} />
       ) : (
