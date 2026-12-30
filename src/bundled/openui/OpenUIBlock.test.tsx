@@ -2,52 +2,73 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import OpenUIBlock from "./OpenUIBlock";
 
-afterEach(cleanup);
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", (media: string) => ({
+    media,
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  // jsdom has neither of these, and the pickers call them.
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.scrollIntoView = () => {};
+  // jsdom lays nothing out, and charts and tabs measure themselves.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const draw = (code: string, send?: (text: string) => Promise<void>) =>
   render(
     <OpenUIBlock
       code={code}
       language="openui-lang"
-      reply={send ? { to: "Reviewer", send } : undefined}
+      reply={send ? { to: "Porter", send } : undefined}
     />,
   );
 
-const review = `root = Card([title, verdict, findings, more], "card", "column", "m")
-title = CardHeader("Review of change 7", "head 0a1b")
-verdict = Callout("warning", "One finding is open", "Fix it first")
-findings = Table([Col("ID", rows.id), Col("Problem", rows.problem)])
-rows = [{id: "F-01", problem: "The list stops early"}]
-more = Accordion([AccordionItem("dispute", "Dispute a finding", [form])])
-form = Form("author", send, [which, why])
-which = FormControl("Finding you dispute", RadioGroup("which", [one], "F-01"))
-one = RadioItem("F-01", "", "F-01")
-why = FormControl("Why", Input("why", "What is wrong"))
-send = Buttons([Button("Dispute", @ToAssistant("Dispute on change 7"))])`;
+// The button's "@" carries the word joiner that agents' messages can have.
+const booking = `root = Card([title, verdict, rooms, more], "card", "column", "m")
+title = CardHeader("Room booking", "Second floor")
+verdict = Callout("warning", "One room is taken", "Pick another")
+rooms = Table([Col("Room", rows.id), Col("State", rows.state)])
+rows = [{id: "Oak", state: "Taken until noon"}]
+more = Accordion([AccordionItem("change", "Change the booking", [form])])
+form = Form("booking", send, [which, why])
+which = FormControl("Room you want", RadioGroup("room", [one], "Elm"))
+one = RadioItem("Elm", "", "Elm")
+why = FormControl("Purpose", Input("purpose", "What it is for"))
+send = Buttons([Button("Book", @\u2060ToAssistant("Book a room"))])`;
 
 it("draws a card and sends a form's answers only once they are confirmed", async () => {
   const user = userEvent.setup();
   const send = vi.fn(async () => {});
-  draw(review, send);
-  expect(screen.getByText("Review of change 7")).toBeVisible();
-  expect(
-    screen.getByRole("cell", { name: "The list stops early" }),
-  ).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Dispute a finding" }));
-  await user.type(screen.getByRole("textbox", { name: "Why" }), "It does not");
-  await user.click(screen.getByRole("button", { name: "Dispute" }));
+  draw(booking, send);
+  expect(screen.getByText("Room booking")).toBeVisible();
+  expect(screen.getByRole("cell", { name: "Taken until noon" })).toBeVisible();
+  await user.type(screen.getByRole("textbox", { name: "Purpose" }), "Reading");
+  await user.click(screen.getByRole("button", { name: "Book" }));
   const dialog = screen.getByRole("alertdialog", { name: "Send this reply?" });
-  expect(dialog).toHaveTextContent("@Reviewer Dispute on change 7");
+  expect(dialog).toHaveTextContent("@Porter Book a room");
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(send).not.toHaveBeenCalled();
 
-  await user.click(screen.getByRole("button", { name: "Dispute" }));
+  await user.click(screen.getByRole("button", { name: "Book" }));
   await user.click(screen.getByRole("button", { name: "Send" }));
   expect(send).toHaveBeenCalledExactlyOnceWith(
-    "Dispute on change 7\nFinding you dispute: F-01\nWhy: It does not",
+    "Book a room\nRoom you want: Elm\nPurpose: Reading",
   );
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 });
@@ -68,15 +89,49 @@ it("offers no reply where the message can't be answered", () => {
   expect(screen.getByRole("button", { name: "Retry" })).toBeDisabled();
 });
 
-it("opens only web addresses", () => {
+it("opens only web addresses", async () => {
+  const user = userEvent.setup();
+  const open = vi.fn();
+  vi.stubGlobal("open", open);
   draw(`root = Buttons([a, b])
 a = Button("Report", @OpenUrl("https://example.org/report"))
 b = Button("Trap", @OpenUrl("javascript:alert(1)"))`);
-  expect(screen.getByRole("link", { name: "Report" })).toHaveAttribute(
-    "href",
-    "https://example.org/report",
-  );
   expect(screen.queryByText("Trap")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Report" }));
+  expect(open).toHaveBeenCalledExactlyOnceWith(
+    "https://example.org/report",
+    "_blank",
+    "noopener,noreferrer",
+  );
+});
+
+it("never loads a picture a block points to", () => {
+  const { container } = draw(`root = Stack([words, one, many, places])
+words = MarkDownRenderer("!![chart](https://example.org/a.png) <img src=https://example.org/b.png> and \`![not one](x)\`")
+one = Image("a floor plan", "https://example.org/c.png")
+many = ImageGallery([{src: "https://example.org/d.png", alt: "a site photo"}])
+places = VisualCardBlock([office, depot])
+office = VisualCardItem(BoldText("text", "Office"), "one", "https://example.org/e.png")
+depot = VisualCardItem(BoldText("text", "Depot"), "two", "https://example.org/f.png")`);
+  expect(container.querySelector("img")).toBeNull();
+  expect(container.innerHTML).not.toContain("url(");
+  expect(screen.getByRole("link", { name: "chart" })).toBeVisible();
+  // Code that only looks like a picture stays as written.
+  expect(screen.getByText("![not one](x)")).toBeVisible();
+  expect(screen.getByText("a floor plan")).toBeVisible();
+  expect(screen.getByText("a site photo")).toBeVisible();
+  expect(screen.getByText("Depot")).toBeVisible();
+});
+
+it("draws charts and formatted text", () => {
+  draw(`root = Card([trend, split, note], "card", "column", "m")
+trend = LineChart(["Mon", "Tue"], [Series("Visitors", [3, 5])])
+split = HorizontalBarChart(["North gate"], [Series("Visits", [4])])
+note = MarkDownRenderer("**Two** gates open")`);
+  expect(screen.getByText("Two").tagName).toBe("STRONG");
+  expect(
+    screen.queryByText("Part of this card couldn’t be drawn"),
+  ).not.toBeInTheDocument();
 });
 
 it("filters a table with the block's own list", async () => {
@@ -124,7 +179,7 @@ send = Buttons([Button("Submit", @ToAssistant("Survey"))])`,
     send,
   );
   await user.click(screen.getByRole("checkbox", { name: "Service" }));
-  await user.type(screen.getByRole("textbox", { name: "Details" }), "Slow");
+  await user.type(screen.getByPlaceholderText("Say more"), "Slow");
   await user.click(screen.getByRole("button", { name: "Submit" }));
   await user.click(screen.getByRole("button", { name: "Send" }));
   expect(send).toHaveBeenCalledExactlyOnceWith(

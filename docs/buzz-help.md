@@ -613,7 +613,8 @@ go to the browser's own list. Reload the page to get a newer version.
   Types are `bar`, `line` and `scatter`.
 - **OpenUI cards.** An `openui-lang` code block draws cards, tables, charts and
   forms. A card button that replies shows the exact message first and posts it
-  in the thread only after **Send**. Turn it off in **Settings → Plugins**.
+  in the thread only after **Send**. Cards never load pictures from a message.
+  Turn it off in **Settings → Plugins**.
 - **GitHub code links.** A link to a file on github.com shows the file's name,
   and opening it shows the whole file highlighted in a side panel. A line or
   range link (`#L42-L60`) also gets a card with those lines under the message.
