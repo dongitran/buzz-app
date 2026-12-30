@@ -122,7 +122,13 @@ it.each([
   ["a JSON array", { "/": Response.json([]) }, "not-buzz"],
   [
     "another relay implementation",
-    { "/": Response.json({ name: "strfry", software: "git+https://x" }) },
+    {
+      "/": Response.json({
+        name: "strfry",
+        software: "git+https://x",
+        supported_extensions: ["nip-77"],
+      }),
+    },
     "not-buzz",
   ],
   [
@@ -143,20 +149,32 @@ it.each([
   },
 );
 
-it("finds a released relay that does not advertise host-bound fields", async () => {
-  // relay-v0.2.1 (the Helm chart's image) serves NIP-11 without
-  // read_state_snapshot or buzz_v1, and without icon until one is set.
+it.each([
+  [
+    // relay-v0.2.1 (the Helm chart's image) serves NIP-11 without
+    // read_state_snapshot or buzz_v1, and without icon until one is set.
+    "a released relay that does not advertise host-bound fields",
+    { name: "Buzz Relay", software: "https://github.com/block/buzz" },
+  ],
+  [
+    "a rebranded build of the relay, which keeps Buzz's NIP-ER",
+    {
+      name: "Example Chat",
+      software: "https://example.org/relay",
+      supported_extensions: ["nip-er", "nip-pl"],
+    },
+  ],
+])("finds %s", async (_label, nip11) => {
   await expect(
     find({
-      "/": Response.json({
-        name: "Buzz Relay",
-        software: "https://github.com/block/buzz",
-        version: "0.2.1",
-        self,
-      }),
+      "/": Response.json({ ...nip11, version: "0.2.1", self }),
       "/api/join-policy": Response.json({}),
     }),
-  ).resolves.toMatchObject({ host: "relay.example.com:8443", policy: null });
+  ).resolves.toMatchObject({
+    host: "relay.example.com:8443",
+    self,
+    policy: null,
+  });
 });
 
 it.each([

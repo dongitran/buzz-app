@@ -164,17 +164,26 @@ async function relayInfo(response: Response) {
       `${read} returned an unexpected shape`,
     );
   const info = body as Record<string, unknown>;
-  // buzz-relay nip11.rs hard-codes both; either identifies the software.
-  if (
-    info.name !== "Buzz Relay" &&
-    !(
-      typeof info.software === "string" &&
-      info.software.startsWith(BUZZ_SOFTWARE)
-    )
-  )
+  if (!isBuzzRelay(info))
     throw new FindCommunityError(
       "not-buzz",
       `${read} did not identify Buzz software`,
     );
   return info;
+}
+
+/**
+ * buzz-relay (nip11.rs) hard-codes its name and software, and every build that
+ * lists extensions lists NIP-ER, Buzz's own event reminders. A rebranded build
+ * changes the name and software but speaks the same protocol, so any of the
+ * three identifies a Buzz relay.
+ */
+function isBuzzRelay(info: Record<string, unknown>) {
+  return (
+    info.name === "Buzz Relay" ||
+    (typeof info.software === "string" &&
+      info.software.startsWith(BUZZ_SOFTWARE)) ||
+    (Array.isArray(info.supported_extensions) &&
+      info.supported_extensions.includes("nip-er"))
+  );
 }
