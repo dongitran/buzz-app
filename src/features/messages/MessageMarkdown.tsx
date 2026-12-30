@@ -27,7 +27,9 @@ import {
   channelLinkLabel,
   emptyReferenceDirectory,
   ProfileMention,
+  profileLinkChipReady,
   TeamMentionChip,
+  useUnnamedProfiles,
 } from "./ReferenceText";
 import { profileKey } from "../profiles/target";
 import { TeamPeek } from "../profiles/TeamPeek";
@@ -77,6 +79,7 @@ import {
 import styles from "./Messages.module.css";
 import {
   checkedHandle,
+  mayHaveIdentityLink,
   namedWithoutNotifying,
   profileMentionNames,
   renderedProfileMentionParts,
@@ -683,6 +686,7 @@ const PreparedMessageMarkdown = memo(function PreparedMessageMarkdown({
     [prepared.content, sourceRow],
   );
   const profiles = participantProfiles ?? directory.profiles;
+  const unnamed = useUnnamedProfiles(session, mayHaveIdentityLink(row.content));
   const protectionKey = inlineProtectionKey(
     sourceRow,
     profiles,
@@ -851,7 +855,18 @@ const PreparedMessageMarkdown = memo(function PreparedMessageMarkdown({
             canOpenLink?.(target))
             ? target
             : safeLinkUrl(target));
-        if (href && profileKey(href)) {
+        const targetKey = href ? profileKey(href) : undefined;
+        if (href && targetKey) {
+          if (
+            !profileLinkChipReady(
+              targetKey,
+              profiles,
+              directory.agents,
+              resolveName,
+              unnamed,
+            )
+          )
+            return <span>{children}</span>;
           const label = labelText(children);
           return renderProfile(
             label.startsWith("@") ? label : `@${label}`,
@@ -982,6 +997,7 @@ const PreparedMessageMarkdown = memo(function PreparedMessageMarkdown({
     onOpenLink,
     canOpenLink,
     profiles,
+    unnamed,
     resolveName,
     frozenHandles,
     verbatim,
