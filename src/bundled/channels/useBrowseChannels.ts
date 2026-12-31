@@ -13,7 +13,8 @@ export function useOpenDirectory(channels: RelaySession["channels"]) {
   useEffect(() => {
     const controller = new AbortController();
     setRead(undefined);
-    channels.readDirectory?.({ signal: controller.signal }).then(
+    const options = { signal: controller.signal, descriptions: true };
+    channels.readDirectory?.(options).then(
       ({ partial }) => {
         if (!controller.signal.aborted) setRead({ partial });
       },

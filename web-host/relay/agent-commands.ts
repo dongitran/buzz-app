@@ -77,8 +77,18 @@ async function logProof(vault: Vault, args: unknown): Promise<string> {
 export function agentCommands(vault: Vault, reads: Reads): Commands {
   return {
     relay_agent_library: () => ({ definitions: [], identities: [] }),
-    relay_agent_observer: async (args) =>
-      decodeFrame(field(args, "event"), await vault.identity()),
+    // Like native: one answer per event, null for a frame that does not decode.
+    relay_agent_observer_batch: async (args) => {
+      const events = field(args, "events") as unknown[];
+      const identity = await vault.identity();
+      return events.map((event) => {
+        try {
+          return decodeFrame(event, identity);
+        } catch {
+          return null;
+        }
+      });
+    },
     relay_agent_control: async (args) =>
       controlFrame(
         text(args, "agent"),

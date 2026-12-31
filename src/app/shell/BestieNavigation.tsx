@@ -95,6 +95,13 @@ export function BestieNavigationProvider({
   );
   const avatar = pack?.preview ?? preview;
   const label = agent ? (agent.managedName ?? agent.name) : undefined;
+  // Revalidating an already-settled archive snapshot keeps the settled
+  // placeholder rather than flickering the sidebar during a profile refresh.
+  const archivesSettled =
+    choices.archives.status === "ready" ||
+    choices.archives.status === "unavailable" ||
+    (choices.archives.status === "loading" &&
+      choices.archives.readAt !== undefined);
   // The web build cannot create agents, so it does not invite it.
   const placeholder =
     !webHost &&
@@ -104,7 +111,7 @@ export function BestieNavigationProvider({
     !savedState.error &&
     !saved &&
     choices.complete &&
-    ["ready", "unavailable"].includes(choices.archives.status) &&
+    archivesSettled &&
     !choices.archives.error &&
     !choices.error;
   const mark: BestieMark | undefined = useMemo(
