@@ -43,6 +43,29 @@ function clashes({ base }: Draft, task: Task, patch: TaskPatch) {
   };
 }
 
+/** What is being typed, over the task as it is now. */
+function useTextDraft(task: Task) {
+  const [draft, setDraft] = useState<Draft>();
+  const patch = draft && changesOf(draft);
+  // An unchanged draft of an older version follows the task again.
+  const edit =
+    draft && (patch || draft.base.eventId === task.eventId) ? draft : undefined;
+  const title = edit?.title ?? task.title;
+  const description = edit?.description ?? task.content.description;
+  return {
+    edit,
+    patch,
+    title,
+    description,
+    clash: edit && patch ? clashes(edit, task, patch) : undefined,
+    change: (next: Partial<Draft>) =>
+      setDraft({ base: edit?.base ?? task, title, description, ...next }),
+    discard: () => setDraft(undefined),
+  };
+}
+
+type Text = ReturnType<typeof useTextDraft>;
+
 export function TaskText({
   task,
   locked,
@@ -52,51 +75,21 @@ export function TaskText({
   locked: boolean;
   actions: TaskActions;
 }) {
-  const [draft, setDraft] = useState<Draft>();
-  const patch = draft && changesOf(draft);
-  // An unchanged draft of an older version follows the task again.
-  const edit =
-    draft && (patch || draft.base.eventId === task.eventId) ? draft : undefined;
-  const title = edit?.title ?? task.title;
-  const description = edit?.description ?? task.content.description;
-  const change = (next: Partial<Draft>) =>
-    setDraft({ base: edit?.base ?? task, title, description, ...next });
-  const error = edit && titleError(title);
-  const clash = edit && patch ? clashes(edit, task, patch) : undefined;
-  const clashed = !!clash && (clash.title || clash.description);
+  const text = useTextDraft(task);
+  const error = text.edit && titleError(text.title);
+  const clashed = !!(text.clash?.title || text.clash?.description);
   const save = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
+    const { edit, patch } = text;
     if (!edit || !patch || error) return;
     // With their version on screen, saving against it is a choice to replace it.
     const base = clashed ? task : edit.base;
-    if (await actions.edit(base, patch)) setDraft(undefined);
+    if (await actions.edit(base, patch)) text.discard();
   };
   return (
     <form className={styles.stack} onSubmit={(event) => void save(event)}>
-      <Field label="Title" error={error}>
-        <Input
-          value={title}
-          maxLength={TITLE_MAX_CHARS}
-          disabled={locked}
-          onValueChange={(value) => change({ title: value })}
-        />
-      </Field>
-      {clash?.title && <Theirs what="title" value={task.title} />}
-      <Field
-        label="Description"
-        description="Visible to everyone in this channel. Edit the task, not the message it sends."
-      >
-        <Textarea
-          value={description}
-          maxLength={DESCRIPTION_MAX_CHARS}
-          disabled={locked}
-          onChange={(event) => change({ description: event.target.value })}
-        />
-      </Field>
-      {clash?.description && (
-        <Theirs what="description" value={task.content.description} />
-      )}
-      {patch && (
+      <Fields task={task} text={text} error={error} locked={locked} />
+      {text.patch && (
         <div className={styles.row}>
           <Button
             type="submit"
@@ -106,12 +99,52 @@ export function TaskText({
           >
             {clashed ? "Replace theirs" : "Save changes"}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setDraft(undefined)}>
+          <Button size="sm" variant="ghost" onClick={text.discard}>
             Discard
           </Button>
         </div>
       )}
     </form>
+  );
+}
+
+function Fields({
+  task,
+  text,
+  error,
+  locked,
+}: {
+  task: Task;
+  text: Text;
+  error: string | undefined;
+  locked: boolean;
+}) {
+  return (
+    <>
+      <Field label="Title" error={error}>
+        <Input
+          value={text.title}
+          maxLength={TITLE_MAX_CHARS}
+          disabled={locked}
+          onValueChange={(title) => text.change({ title })}
+        />
+      </Field>
+      {text.clash?.title && <Theirs what="title" value={task.title} />}
+      <Field
+        label="Description"
+        description="Visible to everyone in this channel. Edit the task, not the message it sends."
+      >
+        <Textarea
+          value={text.description}
+          maxLength={DESCRIPTION_MAX_CHARS}
+          disabled={locked}
+          onChange={(event) => text.change({ description: event.target.value })}
+        />
+      </Field>
+      {text.clash?.description && (
+        <Theirs what="description" value={task.content.description} />
+      )}
+    </>
   );
 }
 

@@ -44,6 +44,40 @@ export function task(
   };
 }
 
+/** A watch must answer the same object until the board changes. */
+function taskReads(tasks: () => readonly Task[]) {
+  const held = new Map<string, TaskRead>();
+  return {
+    of(id: string): TaskRead {
+      const found = tasks().find((item) => item.id === id);
+      const read: TaskRead =
+        held.get(id) ??
+        (found ? { state: "live", task: found } : { state: "missing" });
+      held.set(id, read);
+      return read;
+    },
+    clear: () => held.clear(),
+  };
+}
+
+/** The writes, which every test can inspect; each succeeds. */
+function writeMocks() {
+  const done = async (base: Task): Promise<ActionResult> => ({
+    ok: true,
+    task: base,
+  });
+  return {
+    run: vi.fn<WorkController["run"]>(done),
+    create: vi.fn<WorkController["create"]>(async () => done(task(9, "New"))),
+    restore: vi.fn<WorkController["restore"]>(async () =>
+      done(task(9, "Back")),
+    ),
+    textEditedByOther: vi.fn<WorkController["textEditedByOther"]>(
+      async () => undefined,
+    ),
+  };
+}
+
 export function fakeController(
   initial: Partial<BoardState> = {},
   overrides: Partial<WorkController> = {},
@@ -61,34 +95,12 @@ export function fakeController(
     listeners.add(listener);
     return () => void listeners.delete(listener);
   };
-  // A watch must answer the same object until the board changes.
-  let reads = new Map<string, TaskRead>();
-  const readOf = (id: string): TaskRead => {
-    const found = board.tasks.find((item) => item.id === id);
-    const read: TaskRead =
-      reads.get(id) ??
-      (found ? { state: "live", task: found } : { state: "missing" });
-    reads.set(id, read);
-    return read;
-  };
-  const done = async (base: Task): Promise<ActionResult> => ({
-    ok: true,
-    task: base,
-  });
-  const mocks = {
-    run: vi.fn<WorkController["run"]>(done),
-    create: vi.fn<WorkController["create"]>(async () => done(task(9, "New"))),
-    restore: vi.fn<WorkController["restore"]>(async () =>
-      done(task(9, "Back")),
-    ),
-    textEditedByOther: vi.fn<WorkController["textEditedByOther"]>(
-      async () => undefined,
-    ),
-  };
+  const reads = taskReads(() => board.tasks);
+  const mocks = writeMocks();
   const controller: WorkController = {
     snapshot: () => board,
     subscribe,
-    watch: (_channelId, id) => ({ snapshot: () => readOf(id), subscribe }),
+    watch: (_channelId, id) => ({ snapshot: () => reads.of(id), subscribe }),
     history: async () => [],
     findByRoot: async () => ({ state: "missing" }),
     assignees: async () => [
@@ -103,7 +115,7 @@ export function fakeController(
     controller,
     set(next: Partial<BoardState>) {
       board = { ...board, ...next };
-      reads = new Map();
+      reads.clear();
       for (const listener of listeners) listener();
     },
   };

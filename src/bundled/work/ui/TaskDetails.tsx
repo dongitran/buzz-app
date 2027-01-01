@@ -37,21 +37,32 @@ function lockedBecause(
     : undefined;
 }
 
-export function TaskDetails(props: DetailsProps) {
-  const { controller, board, task, viewer, actions } = props;
+/** What the viewer may do with the task, and who has it. */
+function useTaskAccess({ controller, board, task, actions }: DetailsProps) {
   const assignees = useAssignees(controller, task.channelId, board.channels);
-  const now = useNow();
   const { assignee } = task.content;
   const people = usePeople(assignee ? [assignee.pubkey] : []);
   const channel = board.channels.find((item) => item.id === task.channelId);
   const editable = !!channel?.writable && !task.readOnly;
-  const locked = !editable || actions.busy(task.id);
-  const absent =
-    !!assignee &&
-    !!assignees.list &&
-    !assignees.list.some((item) => item.pubkey === assignee.pubkey);
-  const agentName = assignee ? people.name(assignee.pubkey) : "";
-  const reason = lockedBecause(task, board, channel);
+  return {
+    assignees,
+    editable,
+    locked: !editable || actions.busy(task.id),
+    absent:
+      !!assignee &&
+      !!assignees.list &&
+      !assignees.list.some((item) => item.pubkey === assignee.pubkey),
+    agentName: assignee ? people.name(assignee.pubkey) : "",
+    reason: lockedBecause(task, board, channel),
+  };
+}
+
+export function TaskDetails(props: DetailsProps) {
+  const { controller, board, task, viewer, actions } = props;
+  const now = useNow();
+  const { assignee } = task.content;
+  const { assignees, editable, locked, absent, agentName, reason } =
+    useTaskAccess(props);
   return (
     <>
       {reason && <p className="text-caption text-subtle">{reason}</p>}
@@ -90,15 +101,29 @@ export function TaskDetails(props: DetailsProps) {
       )}
       <TaskHistory controller={controller} task={task} />
       {editable && (
-        <Button
-          size="sm"
-          variant="destructive"
-          disabled={locked}
-          onClick={() => void actions.remove(task)}
-        >
-          Delete task
-        </Button>
+        <DeleteButton task={task} locked={locked} actions={actions} />
       )}
     </>
+  );
+}
+
+function DeleteButton({
+  task,
+  locked,
+  actions,
+}: {
+  task: Task;
+  locked: boolean;
+  actions: TaskActions;
+}) {
+  return (
+    <Button
+      size="sm"
+      variant="destructive"
+      disabled={locked}
+      onClick={() => void actions.remove(task)}
+    >
+      Delete task
+    </Button>
   );
 }

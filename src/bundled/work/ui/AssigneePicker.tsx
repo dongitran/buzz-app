@@ -27,16 +27,14 @@ export function AssigneePicker({
 }) {
   const people = usePeople(value ? [value.pubkey] : []);
   const members = assignees ?? [];
-  const gone = !!value && !members.some((item) => item.pubkey === value.pubkey);
-  const current = gone
-    ? [
-        {
+  const gone =
+    value && !members.some((item) => item.pubkey === value.pubkey)
+      ? {
           value: value.pubkey,
           label: people.name(value.pubkey),
           description: assignees ? "Not in this channel" : undefined,
-        },
-      ]
-    : [];
+        }
+      : undefined;
   const select = (pubkey: string) => {
     if (pubkey === NOBODY) return onChange(undefined);
     const member = members.find((item) => item.pubkey === pubkey);
@@ -47,13 +45,7 @@ export function AssigneePicker({
       label="Assignee"
       variant="field"
       value={value?.pubkey ?? NOBODY}
-      groups={[
-        {
-          label: "",
-          options: [{ value: NOBODY, label: "Unassigned" }, ...current],
-        },
-        ...groupsOf(members, viewer),
-      ]}
+      groups={[unlisted(gone), ...groupsOf(members, viewer)]}
       onValueChange={select}
       disabled={disabled}
       description={
@@ -63,6 +55,14 @@ export function AssigneePicker({
       }
     />
   );
+}
+
+/** "Unassigned", and the assignee who left the channel if there is one. */
+function unlisted(
+  gone: SelectGroup["options"][number] | undefined,
+): SelectGroup {
+  const nobody = { value: NOBODY, label: "Unassigned" };
+  return { label: "", options: gone ? [nobody, gone] : [nobody] };
 }
 
 function groupsOf(

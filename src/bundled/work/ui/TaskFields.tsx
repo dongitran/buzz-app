@@ -26,20 +26,10 @@ export function TaskFields({
   locked: boolean;
   actions: TaskActions;
 }) {
-  const { status, priority, due, assignee } = task.content;
+  const { due, assignee } = task.content;
   return (
     <div className={styles.stack}>
-      <Select
-        label="Status"
-        variant="field"
-        value={status}
-        disabled={locked}
-        groups={[{ label: "", options: STATUS_OPTIONS }]}
-        onValueChange={(value) => {
-          const next = TASK_STATUSES.find((item) => item === value);
-          if (next) void actions.move(task, next);
-        }}
-      />
+      <StatusSelect task={task} locked={locked} actions={actions} />
       <AssigneePicker
         assignees={assignees.list}
         failed={assignees.failed}
@@ -48,23 +38,51 @@ export function TaskFields({
         disabled={locked}
         onChange={(next) => void actions.assign(task, next)}
       />
-      <Select
-        label="Priority"
-        variant="field"
-        value={priority}
-        disabled={locked}
-        groups={[{ label: "", options: PRIORITY_OPTIONS }]}
-        onValueChange={(value) => {
-          const next = TASK_PRIORITIES.find((item) => item === value);
-          if (next) void actions.edit(task, { priority: next });
-        }}
-      />
+      <PrioritySelect task={task} locked={locked} actions={actions} />
       <DueField
         due={due}
         locked={locked}
         onChange={(next) => actions.edit(task, { due: next })}
       />
     </div>
+  );
+}
+
+type SelectProps = Readonly<{
+  task: Task;
+  locked: boolean;
+  actions: TaskActions;
+}>;
+
+function StatusSelect({ task, locked, actions }: SelectProps) {
+  return (
+    <Select
+      label="Status"
+      variant="field"
+      value={task.content.status}
+      disabled={locked}
+      groups={[{ label: "", options: STATUS_OPTIONS }]}
+      onValueChange={(value) => {
+        const next = TASK_STATUSES.find((item) => item === value);
+        if (next) void actions.move(task, next);
+      }}
+    />
+  );
+}
+
+function PrioritySelect({ task, locked, actions }: SelectProps) {
+  return (
+    <Select
+      label="Priority"
+      variant="field"
+      value={task.content.priority}
+      disabled={locked}
+      groups={[{ label: "", options: PRIORITY_OPTIONS }]}
+      onValueChange={(value) => {
+        const priority = TASK_PRIORITIES.find((item) => item === value);
+        if (priority) void actions.edit(task, { priority });
+      }}
+    />
   );
 }
 

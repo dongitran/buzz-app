@@ -7,7 +7,7 @@ import {
 import { Button } from "../../../shared/design-system/ui/Button";
 import { EmptyState } from "../../../shared/design-system/ui/EmptyState";
 import type { ChannelOption, WorkController } from "../data/controller";
-import { useTaskActions } from "./actions";
+import { type TaskActions, useTaskActions } from "./actions";
 import { Board, BoardNotice } from "./Board";
 import { useBoard, useBoardView } from "./hooks";
 import { ActionDialog } from "./ReviewSend";
@@ -38,62 +38,25 @@ export function ChannelTasks(props: Props) {
   return <ChannelBoard {...props} channel={channel} />;
 }
 
-function ChannelBoard({
-  controller,
-  viewer,
-  channel,
-  onOpenThread,
-}: Props & { channel: ChannelOption }) {
-  const board = useBoard(controller);
-  const view = useBoardView(controller, board);
+function ChannelBoard(props: Props & { channel: ChannelOption }) {
+  const { controller, viewer, channel } = props;
   const actions = useTaskActions(controller);
   const [selected, setSelected] = useState<string>();
   const [creating, setCreating] = useState(false);
   return (
     <div className={styles.surface}>
-      <div className={styles.toolbar}>
-        {selected ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setSelected(undefined)}
-          >
-            <CaretLeftIcon size={14} aria-hidden="true" /> Back to board
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            disabled={!channel.writable}
-            onClick={() => setCreating(true)}
-          >
-            <PlusIcon size={14} aria-hidden="true" /> New task
-          </Button>
-        )}
-      </div>
-      {selected ? (
-        <div className={styles.fill}>
-          <TaskPanel
-            key={selected}
-            controller={controller}
-            viewer={viewer}
-            channelId={channel.id}
-            taskId={selected}
-            actions={actions}
-            onOpenThread={onOpenThread}
-          />
-        </div>
-      ) : (
-        <div className={styles.body}>
-          <Board
-            tasks={board.tasks.filter((task) => task.channelId === channel.id)}
-            closedOmitted={board.closedOmitted}
-            view={view}
-            actions={actions}
-            onOpen={(task) => setSelected(task.id)}
-            onOpenThread={onOpenThread}
-          />
-        </div>
-      )}
+      <Toolbar
+        open={!!selected}
+        writable={channel.writable}
+        onBack={() => setSelected(undefined)}
+        onNew={() => setCreating(true)}
+      />
+      <Content
+        {...props}
+        actions={actions}
+        selected={selected}
+        onSelect={setSelected}
+      />
       <ActionDialog question={actions.question} />
       {creating && (
         <TaskForm
@@ -107,6 +70,78 @@ function ChannelBoard({
             setSelected(taskId);
           }}
         />
+      )}
+    </div>
+  );
+}
+
+/** The channel's board, or the task opened from it. */
+function Content({
+  controller,
+  viewer,
+  channel,
+  onOpenThread,
+  actions,
+  selected,
+  onSelect,
+}: Props & {
+  channel: ChannelOption;
+  actions: TaskActions;
+  selected: string | undefined;
+  onSelect(taskId: string): void;
+}) {
+  const board = useBoard(controller);
+  const view = useBoardView(controller, board);
+  if (selected)
+    return (
+      <div className={styles.fill}>
+        <TaskPanel
+          key={selected}
+          controller={controller}
+          viewer={viewer}
+          channelId={channel.id}
+          taskId={selected}
+          actions={actions}
+          onOpenThread={onOpenThread}
+        />
+      </div>
+    );
+  return (
+    <div className={styles.body}>
+      <Board
+        tasks={board.tasks.filter((task) => task.channelId === channel.id)}
+        closedOmitted={board.closedOmitted}
+        view={view}
+        actions={actions}
+        onOpen={(task) => onSelect(task.id)}
+        onOpenThread={onOpenThread}
+      />
+    </div>
+  );
+}
+
+function Toolbar({
+  open,
+  writable,
+  onBack,
+  onNew,
+}: {
+  /** A task is shown instead of the board. */
+  open: boolean;
+  writable: boolean;
+  onBack(): void;
+  onNew(): void;
+}) {
+  return (
+    <div className={styles.toolbar}>
+      {open ? (
+        <Button size="sm" variant="ghost" onClick={onBack}>
+          <CaretLeftIcon size={14} aria-hidden="true" /> Back to board
+        </Button>
+      ) : (
+        <Button size="sm" disabled={!writable} onClick={onNew}>
+          <PlusIcon size={14} aria-hidden="true" /> New task
+        </Button>
       )}
     </div>
   );

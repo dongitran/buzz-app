@@ -5,7 +5,7 @@ import { ListChecksIcon } from "../../../shared/design-system/icons/index";
 import type { BadgeTone } from "../../../shared/design-system/ui/Badge";
 import { Button } from "../../../shared/design-system/ui/Button";
 import type { WorkController } from "../data/controller";
-import type { Task, TaskStatus } from "../model/types";
+import type { TaskRead, TaskStatus } from "../model/types";
 import { dueLabel, localDay, PRIORITY_LABELS, STATUS_LABELS } from "./format";
 import { useNow, useTaskRead } from "./hooks";
 import { usePeople } from "./people";
@@ -14,6 +14,28 @@ const TONES: Partial<Record<TaskStatus, BadgeTone>> = {
   blocked: "warning",
   done: "success",
 };
+
+/** What the card says for the task as read so far. */
+function cardText(read: TaskRead | undefined, who: string, today: string) {
+  if (!read) return { title: "Task" };
+  if (read.state !== "live")
+    return { title: "Deleted task", caption: "Open it to restore it" };
+  const { title } = read.task;
+  const { status, priority, due } = read.task.content;
+  const caption = [
+    who,
+    priority === "none" ? undefined : PRIORITY_LABELS[priority],
+    due && `Due ${dueLabel(due, today)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return {
+    title,
+    caption,
+    status: STATUS_LABELS[status],
+    statusTone: TONES[status],
+  };
+}
 
 export function TaskLinkCard({
   controller,
@@ -28,32 +50,26 @@ export function TaskLinkCard({
   taskId: string;
 }) {
   const read = useTaskRead(controller, channelId, taskId);
-  const content = !read
-    ? "loading"
-    : read.state === "missing"
-      ? "empty"
-      : "found";
+  const found = read?.state === "missing" ? "empty" : "found";
+  const content = read ? found : "loading";
   useEffect(() => report?.(content), [report, content]);
-  const task = read?.state === "live" ? read.task : undefined;
   const now = useNow();
-  const assignee = task?.content.assignee;
+  const assignee =
+    read?.state === "live" ? read.task.content.assignee : undefined;
   const people = usePeople(assignee ? [assignee.pubkey] : []);
   if (read?.state === "missing") return null;
   const who = assignee ? people.name(assignee.pubkey) : "Unassigned";
+  const text = cardText(read, who, localDay(now));
   return (
     <SmallCard
       url={url}
       open={open}
       loading={!read}
       icon={<ListChecksIcon size={20} aria-hidden="true" />}
-      title={task?.title ?? (read ? "Deleted task" : "Task")}
-      caption={
-        task
-          ? caption(task, who, localDay(now))
-          : read && "Open it to restore it"
-      }
-      status={task && STATUS_LABELS[task.content.status]}
-      statusTone={task && TONES[task.content.status]}
+      title={text.title}
+      caption={text.caption}
+      status={text.status}
+      statusTone={text.statusTone}
       action={
         <Button size="sm" onClick={() => void open()}>
           Open
@@ -61,15 +77,4 @@ export function TaskLinkCard({
       }
     />
   );
-}
-
-function caption(task: Task, who: string, today: string): string {
-  const { priority, due } = task.content;
-  return [
-    who,
-    priority === "none" ? undefined : PRIORITY_LABELS[priority],
-    due && `Due ${dueLabel(due, today)}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 }

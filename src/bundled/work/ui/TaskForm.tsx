@@ -25,6 +25,49 @@ function newTask(draft: FormDraft, source: NewTask["source"]): NewTask {
   };
 }
 
+function firstDraft(
+  initial: FormInitial,
+  channels: readonly ChannelOption[] | undefined,
+): FormDraft {
+  const only = channels?.length === 1 ? channels[0]?.id : undefined;
+  return {
+    channelId: initial.channelId ?? only ?? "",
+    title: initial.title ?? "",
+    description: initial.description ?? "",
+    status: "todo",
+    priority: "none",
+    due: "",
+  };
+}
+
+/** Creates the task, opening the one its thread already has instead. */
+function useCreate(
+  controller: WorkController,
+  source: NewTask["source"],
+  onCreated: (channelId: string, taskId: string) => void,
+) {
+  const notify = useToastNotification();
+  const [saving, setSaving] = useState(false);
+  const create = async (draft: FormDraft): Promise<void> => {
+    setSaving(true);
+    try {
+      const result = await controller.create(newTask(draft, source));
+      if (result.ok) {
+        if (result.warning === "notSent")
+          notify("Created, but the message didn't go out.", "error");
+        onCreated(result.task.channelId, result.task.id);
+      } else if (result.reason === "exists")
+        onCreated(draft.channelId, result.taskId);
+      else notify(result.message, "error");
+    } catch {
+      notify("That didn't work. Try again.", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return { saving, create };
+}
+
 export function TaskForm({
   controller,
   viewer,
@@ -42,35 +85,8 @@ export function TaskForm({
   /** Also called with the task a thread already has. */
   onCreated(channelId: string, taskId: string): void;
 }) {
-  const notify = useToastNotification();
-  const [draft, setDraft] = useState<FormDraft>(() => ({
-    channelId:
-      initial.channelId ??
-      (channels?.length === 1 ? (channels[0]?.id ?? "") : ""),
-    title: initial.title ?? "",
-    description: initial.description ?? "",
-    status: "todo",
-    priority: "none",
-    due: "",
-  }));
-  const [saving, setSaving] = useState(false);
-  const create = async (): Promise<void> => {
-    setSaving(true);
-    try {
-      const result = await controller.create(newTask(draft, initial.source));
-      if (result.ok) {
-        if (result.warning === "notSent")
-          notify("Created, but the message didn't go out.", "error");
-        onCreated(result.task.channelId, result.task.id);
-      } else if (result.reason === "exists")
-        onCreated(draft.channelId, result.taskId);
-      else notify(result.message, "error");
-    } catch {
-      notify("That didn't work. Try again.", "error");
-    } finally {
-      setSaving(false);
-    }
-  };
+  const [draft, setDraft] = useState(() => firstDraft(initial, channels));
+  const { saving, create } = useCreate(controller, initial.source, onCreated);
   return (
     <Dialog
       open
@@ -79,19 +95,12 @@ export function TaskForm({
       dismissOnOutsideClick={false}
       onOpenChange={(open) => !open && onClose()}
       actions={
-        <>
-          <Button disabled={saving} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            variant="prominent"
-            loading={saving}
-            disabled={!draft.channelId || !!titleError(draft.title)}
-            onClick={() => void create()}
-          >
-            Create task
-          </Button>
-        </>
+        <FormActions
+          saving={saving}
+          ready={!!draft.channelId && !titleError(draft.title)}
+          onCancel={onClose}
+          onCreate={() => void create(draft)}
+        />
       }
     >
       <TaskFormFields
@@ -102,5 +111,34 @@ export function TaskForm({
         update={(next) => setDraft((held) => ({ ...held, ...next }))}
       />
     </Dialog>
+  );
+}
+
+function FormActions({
+  saving,
+  ready,
+  onCancel,
+  onCreate,
+}: {
+  saving: boolean;
+  /** The draft has a channel and a title that can be kept. */
+  ready: boolean;
+  onCancel(): void;
+  onCreate(): void;
+}) {
+  return (
+    <>
+      <Button disabled={saving} onClick={onCancel}>
+        Cancel
+      </Button>
+      <Button
+        variant="prominent"
+        loading={saving}
+        disabled={!ready}
+        onClick={onCreate}
+      >
+        Create task
+      </Button>
+    </>
   );
 }

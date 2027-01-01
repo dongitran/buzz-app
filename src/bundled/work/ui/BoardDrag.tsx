@@ -9,6 +9,7 @@ import {
 import {
   type PointerEvent,
   type ReactNode,
+  type RefObject,
   useCallback,
   useRef,
   useState,
@@ -21,6 +22,40 @@ import styles from "./Work.module.css";
 
 // Held outside the component: a new object each render rebuilds the sensors.
 const SENSOR = { activationConstraint: { distance: 6 } };
+
+/** Columns scrolled out of sight reach past the board, under the open task. */
+function useVisibleColumns(board: RefObject<HTMLDivElement | null>) {
+  return useCallback<CollisionDetection>(
+    (args) => {
+      const point = args.pointerCoordinates;
+      const box = board.current?.getBoundingClientRect();
+      const inside =
+        !!point &&
+        !!box &&
+        point.x >= box.left &&
+        point.x <= box.right &&
+        point.y >= box.top &&
+        point.y <= box.bottom;
+      return inside ? pointerWithin(args) : [];
+    },
+    [board],
+  );
+}
+
+/** The card that follows the pointer. */
+function Preview({ task }: { task: Task | undefined }) {
+  return createPortal(
+    <DragOverlay
+      dropAnimation={null}
+      style={{ zIndex: "var(--layer-tooltip)" }}
+    >
+      {task && (
+        <div className={`${styles.dragged} text-body`}>{task.title}</div>
+      )}
+    </DragOverlay>,
+    document.body,
+  );
+}
 
 /**
  * The columns' area. Dragging a card to another column moves it as its menu
@@ -38,19 +73,7 @@ export function BoardDrag({
   const board = useRef<HTMLDivElement>(null);
   const [dragged, setDragged] = useState<Task>();
   const sensors = useSensors(useSensor(ReleasePointerSensor, SENSOR));
-  // Columns scrolled out of sight reach past the board, under the open task.
-  const detect = useCallback<CollisionDetection>((args) => {
-    const point = args.pointerCoordinates;
-    const box = board.current?.getBoundingClientRect();
-    const inside =
-      !!point &&
-      !!box &&
-      point.x >= box.left &&
-      point.x <= box.right &&
-      point.y >= box.top &&
-      point.y <= box.bottom;
-    return inside ? pointerWithin(args) : [];
-  }, []);
+  const detect = useVisibleColumns(board);
   const taskOf = (id: unknown) => tasks.find((task) => task.id === id);
   return (
     <DndContext
@@ -70,17 +93,7 @@ export function BoardDrag({
       <div className={styles.board} ref={board}>
         {children}
       </div>
-      {createPortal(
-        <DragOverlay
-          dropAnimation={null}
-          style={{ zIndex: "var(--layer-tooltip)" }}
-        >
-          {dragged && (
-            <div className={`${styles.dragged} text-body`}>{dragged.title}</div>
-          )}
-        </DragOverlay>,
-        document.body,
-      )}
+      <Preview task={dragged} />
     </DndContext>
   );
 }

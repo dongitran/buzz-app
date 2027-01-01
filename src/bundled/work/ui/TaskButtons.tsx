@@ -15,6 +15,38 @@ type Spec = Readonly<{
   primary?: boolean;
 }>;
 
+function specsOf(
+  task: Task,
+  viewer: string,
+  actions: TaskActions,
+  askChanges: () => void,
+): Readonly<Record<TaskButton, Spec>> {
+  return {
+    send: {
+      label: sendLabel(task),
+      run: () => void actions.send(task),
+      sends: true,
+      primary: true,
+    },
+    stop: { label: "Stop", run: () => void actions.stop(task) },
+    approve: {
+      label: "Approve",
+      run: () => void actions.approve(task),
+      primary: true,
+    },
+    requestChanges: {
+      label: "Request changes",
+      run: askChanges,
+      sends: true,
+    },
+    reopen: {
+      label: "Reopen",
+      run: () => void actions.move(task, "todo"),
+    },
+    claim: { label: "Claim", run: () => void actions.claim(task, viewer) },
+  };
+}
+
 export function TaskButtons({
   task,
   viewer,
@@ -30,35 +62,7 @@ export function TaskButtons({
 }) {
   const [asking, setAsking] = useState(false);
   const buttons = taskButtons(task);
-  const specs: Readonly<Record<TaskButton, Spec>> = {
-    send: {
-      label: sendLabel(task),
-      run: () => void actions.send(task),
-      sends: true,
-      primary: true,
-    },
-    stop: { label: "Stop", run: () => void actions.stop(task) },
-    approve: {
-      label: "Approve",
-      run: () => void actions.approve(task),
-      primary: true,
-    },
-    requestChanges: {
-      label: "Request changes",
-      run: () => setAsking(true),
-      sends: true,
-    },
-    reopen: {
-      label: "Reopen",
-      run: () => void actions.move(task, "todo"),
-    },
-    claim: { label: "Claim", run: () => void actions.claim(task, viewer) },
-  };
-  const requestChanges = async (comment: string): Promise<boolean> => {
-    const sent = await actions.requestChanges(task, comment);
-    if (sent) setAsking(false);
-    return sent;
-  };
+  const specs = specsOf(task, viewer, actions, () => setAsking(true));
   return (
     <>
       <div className={styles.row}>
@@ -80,14 +84,40 @@ export function TaskButtons({
         )}
       </div>
       {asking && buttons.includes("requestChanges") && (
-        <CommentBox
-          label="What should change?"
-          submit="Send changes"
-          disabled={locked}
-          onSubmit={requestChanges}
-          onCancel={() => setAsking(false)}
+        <ChangesBox
+          task={task}
+          locked={locked}
+          actions={actions}
+          onDone={() => setAsking(false)}
         />
       )}
     </>
+  );
+}
+
+function ChangesBox({
+  task,
+  locked,
+  actions,
+  onDone,
+}: {
+  task: Task;
+  locked: boolean;
+  actions: TaskActions;
+  onDone(): void;
+}) {
+  const submit = async (comment: string): Promise<boolean> => {
+    const sent = await actions.requestChanges(task, comment);
+    if (sent) onDone();
+    return sent;
+  };
+  return (
+    <CommentBox
+      label="What should change?"
+      submit="Send changes"
+      disabled={locked}
+      onSubmit={submit}
+      onCancel={onDone}
+    />
   );
 }
