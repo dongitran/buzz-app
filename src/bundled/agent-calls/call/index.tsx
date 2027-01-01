@@ -4,6 +4,7 @@ import {
   callTarget,
   parseCallTarget,
 } from "../../../features/agent-calls/contracts";
+import { PhoneIcon } from "../../../shared/design-system/icons";
 import { webHost } from "../../../shared/host";
 import { CallButton } from "./CallButton";
 import { CallCapsule } from "./CallCapsule";
@@ -71,6 +72,7 @@ export function registerCall(ctx: Context): void {
   ctx.panels.register({
     id: "call",
     title: "Call",
+    tabIcon: () => <PhoneIcon size="1rem" aria-hidden="true" />,
     // A call goes on when its view closes, and its tab stays until closed.
     inline: false,
     keepOpen: true,

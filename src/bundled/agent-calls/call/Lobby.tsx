@@ -8,13 +8,7 @@ import { useFaces } from "./faces";
 import type { Agent } from "./host";
 import type { CallState } from "./state";
 
-export function Lobby({
-  agent,
-  session,
-  ended,
-  notes,
-  onJoin,
-}: {
+type Props = {
   agent: Agent;
   session: RelaySession;
   /** The call of this channel that is over or did not start. */
@@ -22,7 +16,9 @@ export function Lobby({
   notes: readonly string[];
   /** Absent when the person may not call here. */
   onJoin: (() => void) | undefined;
-}) {
+};
+
+export function Lobby({ agent, session, ended, notes, onJoin }: Props) {
   const captions = ended?.captions ?? [];
   const faces = useFaces(
     session,
@@ -38,7 +34,7 @@ export function Lobby({
           fallback={agent.name}
           alt=""
         />
-        <h2 className="text-title">{agent.name}</h2>
+        <h2 className="text-label">{agent.name}</h2>
       </header>
       {ended?.message && (
         <p

@@ -17,19 +17,15 @@ import { useLeaveFocus } from "./useLeaveFocus";
 
 const Board = lazy(() => import("../board/Board"));
 
-export function Room({
-  calls,
-  state,
-  agent,
-  connection,
-  onLeave,
-}: {
+type Props = {
   calls: Calls;
   state: CallState;
   agent: Agent;
   connection: RelaySnapshot;
   onLeave(): void;
-}) {
+};
+
+export function Room({ calls, state, agent, connection, onLeave }: Props) {
   const { session } = connection;
   const faces = useFaces(
     session,
@@ -48,7 +44,7 @@ export function Room({
           alt=""
         />
         <div className={styles.title}>
-          <h2 className="text-title">{agent.name}</h2>
+          <h2 className="text-label">{agent.name}</h2>
           <p role="status" className="text-body text-secondary">
             {statusOf(state)}
           </p>
@@ -73,11 +69,7 @@ function CallBoard({
   calls,
   state,
   connection,
-}: {
-  calls: Calls;
-  state: CallState;
-  connection: RelaySnapshot;
-}) {
+}: Pick<Props, "calls" | "state" | "connection">) {
   const { where, ticket, reports } = state;
   // The boards are in the community of the call, not in whichever one is open.
   if (!ticket || !where || connection.origin !== where.relay) return null;

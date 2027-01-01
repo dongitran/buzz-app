@@ -267,3 +267,74 @@ test.describe("The web app", () => {
     expect(await storedKeys(page)).toBe(0);
   });
 });
+
+// A deployment without a service of calls answers these with the page itself.
+const CALL_PLACES = "**/__buzz-voice/v1/places";
+const CALL_JOIN = "**/__buzz-voice/v1/join";
+
+test.describe("Calls with an agent", () => {
+  async function openGeneral(page, site, secret) {
+    await signIn(page, site, secret);
+    await joinCommunity(page);
+    await page
+      .getByRole("button", { name: /^general/ })
+      .first()
+      .click();
+  }
+
+  test("User can work as before where no calls are offered", async ({
+    page,
+    site,
+    secret,
+    relay: _relay,
+  }) => {
+    await page.route(CALL_PLACES, (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<!doctype html><title>Buzz</title>",
+      }),
+    );
+    const asked = page.waitForResponse(CALL_PLACES);
+    await openGeneral(page, site, secret);
+    await asked;
+
+    await expect(page.getByRole("textbox", { name: /Message/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Call / })).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("User can read why they may not call an agent", async ({
+    page,
+    site,
+    secret,
+    relay,
+  }) => {
+    // Not every browser of these journeys has a microphone; a silent track
+    // stands in for one, and no call comes about.
+    await page.addInitScript(() => {
+      MediaDevices.prototype.getUserMedia = async () =>
+        new AudioContext().createMediaStreamDestination().stream;
+    });
+    const place = {
+      relay: RELAY,
+      channel: relay.channel,
+      agent: { pubkey: "1".repeat(64), name: "Bee" },
+    };
+    await page.route(CALL_PLACES, (route) =>
+      route.fulfill({ json: { places: [place], minutes_left: 60 } }),
+    );
+    await page.route(CALL_JOIN, (route) =>
+      route.fulfill({ status: 403, json: { error: "not_allowed" } }),
+    );
+    await openGeneral(page, site, secret);
+
+    await page.getByRole("button", { name: "Call Bee" }).click();
+
+    const call = page.getByRole("region", { name: "Call with Bee" });
+    await expect(call.getByRole("alert")).toContainText(
+      "not allowed to call Bee",
+    );
+    await expect(call.getByRole("button", { name: "Join" })).toBeVisible();
+    await expect(call.getByRole("button", { name: "Leave" })).toHaveCount(0);
+  });
+});

@@ -68,27 +68,33 @@ function notesFor(
   return notes;
 }
 
+/** Joins when the window is opened to do so, as from the card of a call. */
+function useJoinOnOpen(
+  calls: Calls,
+  where: Where | undefined,
+  context: Props["context"],
+): void {
+  useEffect(() => {
+    if (!where) return;
+    calls.join(where);
+    // The tab stays as the plain window: showing it again must not call.
+    context?.open(callTarget(where.channelId));
+  }, [calls, where, context]);
+}
+
 export function CallPanel(props: Props) {
-  const { target, context, channelContext, calls, relay, focusBack } = props;
-  const wanted = parseCallTarget(target);
+  const { context, calls, relay, focusBack } = props;
+  const wanted = parseCallTarget(props.target);
   const channelId = wanted?.channelId ?? "";
   const connection = useRelayConnection(relay);
   const state = useSyncExternalStore(calls.subscribe, calls.snapshot);
   const place = usePlace(connection.origin, channelId);
   const rest = useRest(place?.rests_until);
-  const where = useWhere(
-    connection,
-    channelId,
-    place,
-    channelContext?.channelName,
-  );
-  const join = !!wanted?.join;
-  useEffect(() => {
-    if (!join || !where) return;
-    calls.join(where);
-    // The tab stays as the plain window: showing it again must not call.
-    context?.open(callTarget(where.channelId));
-  }, [calls, join, where, context]);
+  const name = props.channelContext?.channelName;
+  const where = useWhere(connection, channelId, place, name);
+  // An agent whose account rests can't answer: no call is offered.
+  const callable = rest ? undefined : where;
+  useJoinOnOpen(calls, wanted?.join ? callable : undefined, context);
   const here = isHere(
     state,
     connection.origin ?? state.where?.relay,
@@ -118,7 +124,7 @@ export function CallPanel(props: Props) {
           session={connection.session}
           ended={here ? state : undefined}
           notes={notesFor(state, here, place, rest)}
-          onJoin={where && (() => calls.join(where))}
+          onJoin={callable && (() => calls.join(callable))}
         />
       )}
     </section>

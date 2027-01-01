@@ -13,15 +13,13 @@ import type { FocusBack } from "./focus";
 import type { Calls } from "./service";
 import { isOn, type Where } from "./state";
 
-export function CallCapsule({
-  calls,
-  focusBack,
-  show,
-}: {
+type Props = {
   calls: Calls;
   focusBack: FocusBack;
   show(where: Where): void;
-}) {
+};
+
+export function CallCapsule({ calls, focusBack, show }: Props) {
   const state = useSyncExternalStore(calls.subscribe, calls.snapshot);
   const { where, muted } = state;
   if (!where || !isOn(state)) return null;

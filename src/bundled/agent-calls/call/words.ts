@@ -35,6 +35,9 @@ export function refusalWords(code: string, agent: string): string {
 
 /** Why the browser gave no microphone, and what to do about it. */
 export function microphoneWords(reason: string): string {
+  // The part of the app that holds calls is loaded first; that failed.
+  if (reason === "TypeError")
+    return "The call couldn't be loaded. Check your network, reload the page, then try again.";
   if (reason === "NotAllowedError" || reason === "SecurityError")
     return "Your browser blocks the microphone. Allow it for this site in the address bar or the browser's settings, then press Join.";
   if (reason === "NotFoundError" || reason === "OverconstrainedError")
