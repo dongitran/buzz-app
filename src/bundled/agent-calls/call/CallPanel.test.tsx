@@ -162,7 +162,7 @@ describe("the window of a call", () => {
   });
 });
 
-function header(rests_until?: number) {
+function header(rests_until?: number, pressed = false) {
   keepPlaces([{ ...place, rests_until }]);
   const fake = fakeCalls(TICKET);
   fake.room.live.microphone.mockReturnValue(new Promise(() => {}));
@@ -176,7 +176,7 @@ function header(rests_until?: number) {
   };
   const launcher: ChannelLauncherProps = {
     context,
-    pressed: false,
+    pressed,
     toggle,
     available: () => true,
     canOpen: () => true,
@@ -208,5 +208,13 @@ describe("the button in the channel", () => {
     );
     expect(toggle).toHaveBeenCalled();
     expect(calls.snapshot().phase).toBe("idle");
+  });
+
+  it("still closes the window while the agent rests", async () => {
+    const { toggle } = header(Math.floor(Date.now() / 1000) + 3600, true);
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Bee rests until/ }),
+    );
+    expect(toggle).toHaveBeenCalledWith(callTarget(channel));
   });
 });

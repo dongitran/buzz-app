@@ -212,6 +212,15 @@ describe("the sound of the agent", () => {
     expect(room.joined.setAudible).toHaveBeenLastCalledWith(true);
   });
 
+  it("is back for an answer that starts right out of listening", async () => {
+    const { calls, room } = await inCall();
+    room.people("listening");
+    await calls.interrupt();
+    expect(room.joined.setAudible).toHaveBeenLastCalledWith(false);
+    room.people("speaking");
+    expect(room.joined.setAudible).toHaveBeenLastCalledWith(true);
+  });
+
   it("stays off until the person lets the agent speak again", async () => {
     const { calls, room } = await inCall();
     await calls.toggleSilence();

@@ -18,10 +18,9 @@ export function useFaces(
   agent: Agent,
   identities: readonly string[],
 ): Faces {
-  const profiles = useProfiles(session.profiles, [
-    agent.pubkey,
-    ...identities.map(pubkeyOf),
-  ]);
+  // A channel without an agent has no key to look up.
+  const pubkeys = [agent.pubkey, ...identities.map(pubkeyOf)].filter(Boolean);
+  const profiles = useProfiles(session.profiles, pubkeys);
   return (identity) => {
     const pubkey = pubkeyOf(identity);
     const isAgent = pubkey === agent.pubkey;

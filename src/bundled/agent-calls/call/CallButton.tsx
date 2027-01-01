@@ -42,7 +42,9 @@ export function CallButton(props: Props) {
         channelName,
         agent: place.agent,
       });
-    if (here || !pressed) props.toggle(callTarget(channelId));
+    // While the agent rests there is no call to join, so a press only opens
+    // and closes the window.
+    if (here || rest || !pressed) props.toggle(callTarget(channelId));
   };
   return (
     <IconButton

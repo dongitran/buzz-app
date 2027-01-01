@@ -190,9 +190,11 @@ export class Calls {
     const after = agentIn(people, agent)?.state;
     this.set({ people });
     // The interrupted answer is over once the agent listens or thinks again.
+    // Pressed while it listened, the next answer may start without either.
     const moved = after !== before;
-    const turned = after === "listening" || after === "thinking";
-    if (this.state.interrupted && moved && turned) this.resume();
+    const over =
+      before === "listening" || after === "listening" || after === "thinking";
+    if (this.state.interrupted && moved && over) this.resume();
   }
 
   private report(text: string): void {

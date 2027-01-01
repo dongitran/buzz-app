@@ -1,5 +1,8 @@
 import { generateSecretKey, getPublicKey, verifyEvent } from "nostr-tools";
 import { afterEach, describe, expect, it, vi } from "vitest";
+// One example of every message, shared with the window of a call and with the
+// service's side of the same addresses.
+import examples from "../../src/bundled/agent-calls/call/examples.json";
 import type { Vault } from "../identity/vault";
 import { sha256Hex } from "../relay/auth";
 import { voiceCommands } from "./commands";
@@ -206,5 +209,32 @@ describe("a ticket for a call", () => {
       Promise.resolve().then(() => run("agent_call_join", args)),
     ).rejects.toThrow("Invalid request");
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("the examples of the messages", () => {
+  it.each([
+    ["places", examples.web.places],
+    ["places of an agent that rests", examples.web.places_without_quota],
+    ["places of a stranger", examples.web.places_of_a_stranger],
+  ])("are read as they are: %s", async (_name, answer) => {
+    serve(() => Response.json(answer));
+    await expect(run("agent_call_places")).resolves.toEqual(answer);
+  });
+
+  it("are asked for and read as they are: a ticket", async () => {
+    const fetch = serve(() => Response.json(examples.web.join));
+    await expect(
+      run("agent_call_join", examples.web.join_request),
+    ).resolves.toEqual({ ok: true, ...examples.web.join });
+    const [, init] = fetch.mock.calls[0] ?? [];
+    expect(JSON.parse(String(init?.body))).toEqual(examples.web.join_request);
+  });
+
+  it("are read as they are: a refusal", async () => {
+    serve(() => Response.json(examples.web.error, { status: 403 }));
+    await expect(
+      run("agent_call_join", examples.web.join_request),
+    ).resolves.toEqual({ ok: false, ...examples.web.error });
   });
 });
