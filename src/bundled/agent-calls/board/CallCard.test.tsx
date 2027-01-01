@@ -71,7 +71,7 @@ function show(
   canOpen: (target: string) => boolean = () => true,
 ) {
   const message = dataMessage("voice-call", payload);
-  const open = vi.fn<(target: string) => void>();
+  const open = vi.fn<(target: string) => boolean>(() => true);
   render(
     <CallCard message={message} relay={relay} open={open} canOpen={canOpen} />,
   );

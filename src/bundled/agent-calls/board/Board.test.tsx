@@ -12,6 +12,7 @@ import { StrictMode } from "react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type {
   BoardPointer,
+  BoardProps,
   BoardShown,
 } from "../../../features/agent-calls/contracts";
 import Board from "./Board";
@@ -48,7 +49,7 @@ function show({
   announced,
   strict = false,
 }: {
-  announced?: { rev: number };
+  announced?: BoardProps["announced"];
   strict?: boolean;
 } = {}) {
   const thread = fakeThread();
@@ -200,7 +201,7 @@ it("drops a pointer for an older drawing, and keeps one for a newer", async () =
 
 it("reads the thread again when an announced drawing does not arrive", () => {
   vi.useFakeTimers();
-  const board = show({ announced: { rev: 2 } });
+  const board = show({ announced: { rev: 2, message: id(9) } });
   board.draw(1, drawing(1));
   expect(board.thread.counts.refreshed).toBe(1);
   act(() => vi.advanceTimersByTime(300));

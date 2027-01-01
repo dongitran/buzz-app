@@ -33,7 +33,13 @@ function show(thread: ReturnType<typeof fakeThread>, scope = "here") {
   render(
     <BoardPanel
       target={boardTarget({ channelId: CHANNEL, card: "c".repeat(64) })}
-      channelContext={{ scope, channelId: CHANNEL }}
+      channelContext={{
+        scope,
+        channelId: CHANNEL,
+        channelName: "general",
+        viewer: "a".repeat(64),
+        relayUrl: "wss://relay.example.org",
+      }}
       relay={relay}
       close={() => {}}
     />,
