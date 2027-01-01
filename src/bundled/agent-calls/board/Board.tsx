@@ -1,6 +1,10 @@
-import type { BoardProps } from "../../../features/agent-calls/contracts";
-
 /** The board of a call that is going on. */
-export default function Board(_props: BoardProps) {
-  return null;
+import type { BoardProps } from "../../../features/agent-calls/contracts";
+import { BoardView } from "./BoardView";
+import { useCallThread } from "./useCallThread";
+
+export default function Board(props: BoardProps) {
+  const thread = useCallThread(props.session, props.channelId, props.card);
+  // Another call is another board: nothing of the last one is held.
+  return <BoardView key={props.call} {...props} thread={thread} />;
 }

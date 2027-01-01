@@ -1,0 +1,235 @@
+/* The card of a call, as the card of a Huddle looks. */
+.card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-control);
+  background: var(--surface-panel);
+}
+.icon {
+  display: grid;
+  flex-shrink: 0;
+  width: var(--space-6);
+  place-items: center;
+}
+.details {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.when,
+.names {
+  color: var(--text-subtle);
+}
+.there {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+.pictures {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-half);
+}
+.names {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+.panel {
+  height: 100%;
+  overflow: auto;
+  padding: var(--space-4);
+}
+.board {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-heading);
+  line-height: var(--text-heading--line-height);
+  letter-spacing: var(--text-heading--letter-spacing);
+  font-weight: var(--text-heading--font-weight);
+}
+.stage {
+  position: relative;
+  min-width: 0;
+}
+/* A drawing fits into its place, and scrolls there when it is larger. */
+.surface,
+.surfaceLarge {
+  overflow: auto;
+  max-height: min(70vh, 40rem);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-control);
+  background: var(--surface-panel);
+  padding: var(--space-3);
+}
+.surfaceLarge {
+  max-height: 75vh;
+  border: 0;
+}
+.surface figure,
+.surfaceLarge figure {
+  margin: 0;
+}
+.back {
+  position: absolute;
+  bottom: var(--space-3);
+  left: 50%;
+  translate: -50% 0;
+}
+.waiting,
+.note,
+.values,
+.origin {
+  margin: 0;
+  color: var(--text-subtle);
+}
+.waiting {
+  padding: var(--space-4);
+  text-align: center;
+}
+.origin {
+  overflow-wrap: anywhere;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  letter-spacing: var(--text-caption--letter-spacing);
+  font-weight: var(--text-caption--font-weight);
+}
+.origin a {
+  color: var(--text-link);
+  text-decoration: underline;
+}
+.values {
+  overflow-wrap: anywhere;
+  color: var(--text-standard);
+}
+.text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Pele lays the diagram out for its container's width, and reads its palette
+   from these variables, so a change of theme needs no redraw. */
+.diagram {
+  width: 100%;
+  min-width: 0;
+  --pele-bg: var(--surface-panel);
+  --pele-fg: var(--text-standard);
+  --pele-muted: var(--text-subtle);
+  --pele-line: var(--border-prominent);
+  --pele-surface: var(--surface-inset);
+  --pele-surface-alt: var(--surface-base);
+  --pele-border: var(--border-prominent);
+  --pele-accent: var(--border-accent);
+  --pele-critical: var(--border-danger);
+  --pele-error: var(--text-danger);
+  --pele-font: var(--font-sans);
+  --pele-font-mono: var(--font-mono);
+}
+.diagram > svg {
+  display: block;
+  margin-inline: auto;
+}
+.error,
+.source {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
+  line-height: var(--text-mono--line-height);
+  letter-spacing: var(--text-mono--letter-spacing);
+  font-weight: var(--text-mono--font-weight);
+}
+.error {
+  margin-block-end: var(--space-2);
+  color: var(--text-danger);
+}
+.heading {
+  margin: 0;
+}
+.table {
+  min-width: 100%;
+  margin-block-start: var(--space-2);
+  border-collapse: collapse;
+}
+.table th,
+.table td {
+  min-width: var(--space-16);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border-standard);
+  overflow-wrap: anywhere;
+  text-align: start;
+  vertical-align: top;
+  white-space: pre-wrap;
+}
+.table th {
+  color: var(--text-subtle);
+  font-weight: var(--text-label--font-weight);
+}
+.table [data-numeric] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+/* What the agent talks about: an outline and a background, not colour alone. */
+:is(.surface, .surfaceLarge) [data-pale] {
+  opacity: 0.35;
+}
+:is(.surface, .surfaceLarge)
+  [data-lit]
+  :is(rect, polygon, circle, ellipse, path) {
+  /* biome-ignore lint/complexity/noImportantStyles: a drawing's own `style` lines are inline and must not hide the light. */
+  fill: var(--surface-message-highlight) !important;
+  /* biome-ignore lint/complexity/noImportantStyles: as above. */
+  stroke: var(--border-focus) !important;
+  /* biome-ignore lint/complexity/noImportantStyles: as above. */
+  stroke-width: 3px !important;
+}
+:is(.surface, .surfaceLarge) [data-lit] text {
+  text-decoration: underline;
+}
+.table tr[data-lit] td {
+  background: var(--surface-message-highlight);
+  box-shadow:
+    inset 0 2px var(--border-focus),
+    inset 0 -2px var(--border-focus);
+}
+.table td[data-lit] {
+  background: var(--surface-message-highlight);
+  box-shadow: inset 0 0 0 2px var(--border-focus);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.surface, .surfaceLarge) [data-id],
+  .table td {
+    transition:
+      opacity 0.2s,
+      background-color 0.2s;
+  }
+}

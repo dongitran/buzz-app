@@ -94,6 +94,103 @@ const storedKeys = (page) =>
     return count;
   });
 
+const CALL = "0a1b2c3d-0000-4000-8000-00000000ca11";
+const seconds = () => Math.floor(Date.now() / 1000);
+
+/** Opens the channel, with an agent in it that has written the card of a call. */
+async function startCall({ page, site, secret, relay }) {
+  await signIn(page, site, secret);
+  await joinCommunity(page);
+  await page
+    .getByRole("button", { name: /^general/ })
+    .first()
+    .click();
+  const bee = relay.agent("Bee");
+  const started = seconds() - 120;
+  const payload = {
+    call: CALL,
+    agent: bee.pubkey,
+    state: "live",
+    started,
+    expires: started + 420,
+    people: [{ pubkey: getPublicKey(secret), from: started }],
+  };
+  const card = bee.post("voice-call", payload, "Call with Bee, going on");
+  return { bee, card, payload };
+}
+
+test.describe("Cards and boards of calls", () => {
+  test("User can see who is in a call and, later, that it has ended", async ({
+    page,
+    site,
+    secret,
+    relay,
+  }) => {
+    const { bee, card, payload } = await startCall({
+      page,
+      site,
+      secret,
+      relay,
+    });
+    const live = page.getByRole("article", {
+      name: /^Call with Bee, going on since .*, with Web Tester\.$/,
+    });
+    await expect(live).toBeVisible();
+    await expect(
+      live.getByRole("button", { name: "Open board" }),
+    ).toBeVisible();
+
+    bee.edit(
+      card,
+      "voice-call",
+      { ...payload, state: "ended", ended: payload.started + 120 },
+      "Call with Bee, ended",
+    );
+    await expect(
+      page.getByRole("article", {
+        name: "Call with Bee ended after 2 minutes, with Web Tester.",
+      }),
+    ).toBeVisible();
+    await expect(live).toHaveCount(0);
+  });
+
+  test("User can open the board of a call and see the diagram change", async ({
+    page,
+    site,
+    secret,
+    relay,
+  }) => {
+    const { bee, card } = await startCall({ page, site, secret, relay });
+    const drawing = {
+      call: CALL,
+      agent: bee.pubkey,
+      rev: 1,
+      kind: "mermaid",
+      title: "How to sign in",
+      content: "flowchart LR\n  A[Open the page] --> B[Sign in]",
+      shown: true,
+    };
+    const message = bee.post("voice-board", drawing, "How to sign in", card);
+    await page.getByRole("button", { name: "Open board" }).click();
+    const board = page.getByRole("region", { name: "Board" });
+    const picture = board.getByRole("img", { name: "How to sign in" });
+    await expect(picture).toContainText("Open the page");
+
+    bee.edit(
+      message,
+      "voice-board",
+      {
+        ...drawing,
+        rev: 2,
+        content: `${drawing.content}\n  B --> C[Welcome]`,
+      },
+      "How to sign in",
+    );
+    await expect(picture).toContainText("Welcome");
+    await expect(picture).toContainText("Open the page");
+  });
+});
+
 test.describe("The web app", () => {
   test("User can sign in with their key, join a community and send a message", async ({
     page,
