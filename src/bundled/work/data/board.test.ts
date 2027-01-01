@@ -170,13 +170,14 @@ describe("the board", () => {
     const h = await setup();
     const task = await h.add("One");
     const stopBoard = h.work.subscribe(() => {});
-    const stopWatch = h.work.watch(h.channel, task.id).subscribe(() => {});
+    const chip = h.work.threadTask(h.channel, task.root ?? "");
+    const stopChip = chip.subscribe(() => {});
     await h.ready();
-    expect(h.f.relay.sinks.size).toBe(1);
+    // The board's view and the chip's.
+    expect(h.f.relay.sinks.size).toBe(2);
     stopBoard();
-    await Promise.resolve();
-    expect(h.f.relay.sinks.size).toBe(1);
-    stopWatch();
+    await vi.waitFor(() => expect(h.f.relay.sinks.size).toBe(1));
+    stopChip();
     await vi.waitFor(() => expect(h.f.relay.sinks.size).toBe(0));
   });
 });
@@ -185,6 +186,7 @@ describe("watching one task", () => {
   it("serves it from the board's views, then as deleted", async () => {
     const h = await setup();
     const task = await h.add("Watched");
+    h.watchBoard();
     const watch = h.work.watch(h.channel, task.id);
     const seen = vi.fn();
     stops.push(watch.subscribe(seen));
@@ -205,6 +207,55 @@ describe("watching one task", () => {
     stops.push(watch.subscribe(() => {}));
     await vi.waitFor(() =>
       expect(watch.snapshot()).toEqual({ state: "missing" }),
+    );
+  });
+
+  it("reads a link card's task once, without opening a view", async () => {
+    const h = await setup();
+    const task = await h.add("Linked");
+    const watch = h.work.watch(h.channel, task.id);
+    stops.push(watch.subscribe(() => {}));
+    await vi.waitFor(() =>
+      expect(watch.snapshot()).toMatchObject({
+        state: "live",
+        task: { title: "Linked" },
+      }),
+    );
+    expect(h.f.relay.sinks.size).toBe(0);
+  });
+
+  it("says when it couldn't be read, and reads again on retry", async () => {
+    const h = await setup();
+    const task = await h.add("Flaky");
+    h.f.relay.readsFail = true;
+    const watch = h.work.watch(h.channel, task.id);
+    stops.push(watch.subscribe(() => {}));
+    await vi.waitFor(() =>
+      expect(watch.snapshot()).toEqual({ state: "failed" }),
+    );
+    h.f.relay.readsFail = false;
+    watch.retry();
+    await vi.waitFor(() =>
+      expect(watch.snapshot()).toMatchObject({ state: "live" }),
+    );
+  });
+});
+
+describe("a chat's task chips", () => {
+  it("follow the thread's task from its own channel alone", async () => {
+    const h = await setup();
+    const other = h.f.relay.addChannel("dev", h.members);
+    const task = await h.add("Here");
+    await h.add("Elsewhere", other);
+    const chip = h.work.threadTask(h.channel, task.root ?? "");
+    stops.push(chip.subscribe(() => {}));
+    await vi.waitFor(() => expect(chip.snapshot()?.title).toBe("Here"));
+    expect([...h.f.relay.sinks].map(({ filter }) => filter["#h"])).toEqual([
+      [h.channel],
+    ]);
+    h.f.write(h.f.scout, task.id, { status: "in_review" });
+    await vi.waitFor(() =>
+      expect(chip.snapshot()?.content.status).toBe("in_review"),
     );
   });
 });

@@ -103,6 +103,8 @@ class FakeRelay {
   readonly published: RelayEvent[] = [];
   /** Every filter the session has read. */
   readonly reads: ReadFilter[] = [];
+  /** Artifact reads fail, as when the connection drops. */
+  readsFail = false;
   /** Run once just before the next revision is accepted: a racing writer. */
   beforeRevision: (() => void) | undefined;
   maxSync = 4096;
@@ -191,6 +193,8 @@ class FakeRelay {
 
   query(filters: readonly ReadFilter[]): RelayEvent[] {
     this.reads.push(...filters);
+    if (this.readsFail && filters.some((filter) => filter.artifact))
+      throw new Error("Connection lost");
     return filters.flatMap((filter) => {
       if (filter.artifact) checkView(filter);
       const pool =

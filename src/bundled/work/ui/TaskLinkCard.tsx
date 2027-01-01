@@ -4,8 +4,8 @@ import { SmallCard } from "../../../features/messages/SmallCard";
 import { ListChecksIcon } from "../../../shared/design-system/icons/index";
 import type { BadgeTone } from "../../../shared/design-system/ui/Badge";
 import { Button } from "../../../shared/design-system/ui/Button";
-import type { WorkController } from "../data/controller";
-import type { TaskRead, TaskStatus } from "../model/types";
+import type { WatchedRead, WorkController } from "../data/controller";
+import type { TaskStatus } from "../model/types";
 import { dueLabel, localDay, PRIORITY_LABELS, STATUS_LABELS } from "./format";
 import { useNow, useTaskRead } from "./hooks";
 import { usePeople } from "./people";
@@ -16,8 +16,10 @@ const TONES: Partial<Record<TaskStatus, BadgeTone>> = {
 };
 
 /** What the card says for the task as read so far. */
-function cardText(read: TaskRead | undefined, who: string, today: string) {
+function cardText(read: WatchedRead | undefined, who: string, today: string) {
   if (!read) return { title: "Task" };
+  if (read.state === "failed")
+    return { title: "Task", caption: "Couldn't load it" };
   if (read.state !== "live")
     return { title: "Deleted task", caption: "Open it to restore it" };
   const { title } = read.task;
@@ -49,7 +51,7 @@ export function TaskLinkCard({
   channelId: string;
   taskId: string;
 }) {
-  const read = useTaskRead(controller, channelId, taskId);
+  const { read } = useTaskRead(controller, channelId, taskId);
   const found = read?.state === "missing" ? "empty" : "found";
   const content = read ? found : "loading";
   useEffect(() => report?.(content), [report, content]);

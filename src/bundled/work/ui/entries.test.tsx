@@ -3,10 +3,18 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { RelayData } from "../../../features/relay/service";
+import { workController } from "../data/create";
+import { workFixture, type WorkFixture } from "../data/testing";
 import { WorkEntry } from "./entries";
 import { canCreateFrom, hasTaskTab } from "./eligibility";
+import { PeopleSession } from "./people";
+import { SummaryChip } from "./SummaryChip";
 
-afterEach(cleanup);
+const fixtures: WorkFixture[] = [];
+afterEach(() => {
+  cleanup();
+  for (const fixture of fixtures.splice(0)) fixture.dispose();
+});
 
 const OPS = "11111111-1111-4111-8111-111111111111";
 const channel = {
@@ -61,4 +69,39 @@ it("offers a task from a message only where the viewer can write one", () => {
 it("shows guests a channel's Tasks tab", () => {
   const guest = { ...channel, viewerRole: "guest", readOnly: true } as never;
   expect(hasTaskTab(guest, session(true))).toBe(true);
+});
+
+it("shows a thread's task beside its replies, reading that channel only", async () => {
+  const f = await workFixture();
+  fixtures.push(f);
+  const members = { [f.scout.pubkey]: "bot" };
+  const ops = f.relay.addChannel("ops", members);
+  f.relay.addChannel("dev", members);
+  const work = workController(f.session);
+  const created = await work.create({
+    channelId: ops,
+    title: "Check the backup",
+    description: "",
+    status: "todo",
+    priority: "none",
+    assignee: { pubkey: f.scout.pubkey, agent: true },
+  });
+  if (!created.ok) throw new Error(created.message);
+
+  render(
+    <PeopleSession value={f.session}>
+      <SummaryChip
+        controller={work}
+        channelId={ops}
+        rootId={created.task.root ?? ""}
+        open={() => true}
+        canOpen={() => true}
+      />
+    </PeopleSession>,
+  );
+
+  expect(
+    await screen.findByRole("button", { name: "Task: Todo · Scout" }),
+  ).toBeVisible();
+  expect([...f.relay.sinks].map(({ filter }) => filter["#h"])).toEqual([[ops]]);
 });

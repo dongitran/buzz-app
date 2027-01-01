@@ -8,7 +8,11 @@ import { EmptyState } from "../../../shared/design-system/ui/EmptyState";
 import { IconButton } from "../../../shared/design-system/ui/IconButton";
 import { LoadingRegion } from "../../../shared/design-system/ui/LoadingRegion";
 import { relativeTimestamp } from "../../../shared/relative-timestamp";
-import type { BoardState, WorkController } from "../data/controller";
+import type {
+  BoardState,
+  WatchedRead,
+  WorkController,
+} from "../data/controller";
 import type { TaskRead } from "../model/types";
 import type { TaskActions } from "./actions";
 import { useBoard, useTaskRead } from "./hooks";
@@ -30,7 +34,7 @@ export type PanelProps = Readonly<{
 /** One task, kept current: its fields, actions and history. */
 export function TaskPanel(props: PanelProps) {
   const { controller, channelId, taskId, onClose, onOpenThread } = props;
-  const read = useTaskRead(controller, channelId, taskId);
+  const { read, retry } = useTaskRead(controller, channelId, taskId);
   const board = useBoard(controller);
   const channel = board.channels.find((item) => item.id === channelId);
   const root = read?.state === "live" ? read.task.root : undefined;
@@ -59,7 +63,7 @@ export function TaskPanel(props: PanelProps) {
           />
         )}
       </div>
-      <TaskBody {...props} read={read} board={board} />
+      <TaskBody {...props} read={read} board={board} retry={retry} />
     </div>
   );
 }
@@ -67,8 +71,13 @@ export function TaskPanel(props: PanelProps) {
 function TaskBody({
   read,
   board,
+  retry,
   ...props
-}: PanelProps & { read: TaskRead | undefined; board: BoardState }) {
+}: PanelProps & {
+  read: WatchedRead | undefined;
+  board: BoardState;
+  retry(): void;
+}) {
   if (!read)
     return (
       <LoadingRegion pending label="Loading task…">
@@ -79,6 +88,14 @@ function TaskBody({
     return <TaskDetails {...props} board={board} task={read.task} />;
   if (read.state === "deleted")
     return <DeletedTask read={read} board={board} actions={props.actions} />;
+  if (read.state === "failed")
+    return (
+      <EmptyState
+        icon={<ListChecksIcon size={24} aria-hidden="true" />}
+        title="Couldn't load this task"
+        action={<Button onClick={retry}>Retry</Button>}
+      />
+    );
   return (
     <EmptyState
       icon={<ListChecksIcon size={24} aria-hidden="true" />}

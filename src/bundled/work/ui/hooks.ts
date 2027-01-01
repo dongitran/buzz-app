@@ -8,10 +8,11 @@ import {
 import type {
   Assignable,
   BoardState,
+  WatchedRead,
   WorkController,
 } from "../data/controller";
 import type { TaskActivity } from "../model/attention";
-import type { Revision, Task, TaskRead } from "../model/types";
+import type { Revision, Task } from "../model/types";
 
 export function useBoard(controller: WorkController): BoardState {
   // Stable functions: a new one would end and reopen the board's views.
@@ -27,7 +28,7 @@ export function useTaskRead(
   controller: WorkController,
   channelId: string,
   id: string,
-): TaskRead | undefined {
+): Readonly<{ read: WatchedRead | undefined; retry(): void }> {
   const watch = useMemo(
     () => controller.watch(channelId, id),
     [controller, channelId, id],
@@ -37,6 +38,25 @@ export function useTaskRead(
     [watch],
   );
   const snapshot = useCallback(() => watch.snapshot(), [watch]);
+  const read = useSyncExternalStore(subscribe, snapshot);
+  return { read, retry: watch.retry };
+}
+
+/** The task of a thread, from a view of its channel alone. */
+export function useThreadTask(
+  controller: WorkController,
+  channelId: string,
+  rootId: string,
+): Task | undefined {
+  const thread = useMemo(
+    () => controller.threadTask(channelId, rootId),
+    [controller, channelId, rootId],
+  );
+  const subscribe = useCallback(
+    (listener: () => void) => thread.subscribe(listener),
+    [thread],
+  );
+  const snapshot = useCallback(() => thread.snapshot(), [thread]);
   return useSyncExternalStore(subscribe, snapshot);
 }
 

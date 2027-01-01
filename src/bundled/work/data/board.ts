@@ -49,10 +49,12 @@ const sameChannel = (a: ChannelSummary, b: ChannelSummary | undefined) =>
   a.readOnly === b.readOnly &&
   sameRoster(a.members, b.members);
 
-/** The tasks of every stream channel the viewer joined, kept current. */
+/** The tasks of every stream channel the viewer joined, or of `only` one of
+ * them, kept current. */
 export class BoardViews {
   private readonly session: RelaySession;
   private readonly changed: () => void;
+  private readonly only: string | undefined;
   private readonly views = new Map<string, View>();
   /** Chunks the relay refused as `restricted`, split to find the channel. */
   private readonly splits = new Map<string, readonly (readonly string[])[]>();
@@ -71,9 +73,10 @@ export class BoardViews {
   private loaded = false;
   private unsubscribe: (() => void) | undefined;
 
-  constructor(session: RelaySession, changed: () => void) {
+  constructor(session: RelaySession, changed: () => void, only?: string) {
     this.session = session;
     this.changed = changed;
+    this.only = only;
   }
 
   start() {
@@ -130,6 +133,10 @@ export class BoardViews {
     return this.held.get(channelId)?.find((task) => task.id === id);
   }
 
+  findByThread(channelId: string, root: string): Task | undefined {
+    return this.held.get(channelId)?.find((task) => task.root === root);
+  }
+
   /** Whether a view may still bring the tasks of `channelId`. */
   pending(channelId: string): boolean {
     return (
@@ -167,7 +174,10 @@ export class BoardViews {
   /** Opens the views the channel list needs and closes the rest. */
   private plan() {
     const list = this.session.channels.list();
-    this.channels = list.channels.filter(holdsTasks);
+    const { only } = this;
+    this.channels = list.channels.filter(
+      (channel) => holdsTasks(channel) && (!only || channel.id === only),
+    );
     this.forget();
     this.failure =
       list.status === "error" && !this.channels.length

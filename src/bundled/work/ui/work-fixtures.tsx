@@ -100,7 +100,15 @@ export function fakeController(
   const controller: WorkController = {
     snapshot: () => board,
     subscribe,
-    watch: (_channelId, id) => ({ snapshot: () => reads.of(id), subscribe }),
+    watch: (_channelId, id) => ({
+      snapshot: () => reads.of(id),
+      subscribe,
+      retry: () => {},
+    }),
+    threadTask: (_channelId, rootId) => ({
+      snapshot: () => board.tasks.find((item) => item.root === rootId),
+      subscribe,
+    }),
     history: async () => [],
     findByRoot: async () => ({ state: "missing" }),
     assignees: async () => [

@@ -38,11 +38,13 @@ function unsupported(): WorkController {
   const refuse = () => Promise.resolve(UNSUPPORTED);
   const idle = () => () => {};
   // One handle, so a subscribing surface does not resubscribe on every render.
-  const watch = { snapshot: () => NO_TASK, subscribe: idle };
+  const watch = { snapshot: () => NO_TASK, subscribe: idle, retry: () => {} };
+  const thread = { snapshot: () => undefined, subscribe: idle };
   return {
     snapshot: () => NO_BOARD,
     subscribe: idle,
     watch: () => watch,
+    threadTask: () => thread,
     history: () => Promise.resolve([]),
     findByRoot: () => Promise.resolve(NO_TASK),
     assignees: () => Promise.resolve([]),
@@ -69,6 +71,7 @@ function build(session: RelaySession): WorkController {
     snapshot: store.snapshot,
     subscribe: store.subscribe,
     watch: store.watch,
+    threadTask: store.threadTask,
     async history(channelId, id): Promise<readonly Revision[]> {
       const revisions = await readRevisions(session, channelId, id);
       return revisions.flatMap((event) => toRevision(event) ?? []);

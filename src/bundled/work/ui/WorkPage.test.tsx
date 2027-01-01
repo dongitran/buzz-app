@@ -263,7 +263,11 @@ it("restores a deleted task from its panel", async () => {
           by: BEA,
           at: 1,
         } as const;
-        return { snapshot: () => read, subscribe: () => () => {} };
+        return {
+          snapshot: () => read,
+          subscribe: () => () => {},
+          retry: () => {},
+        };
       },
     },
   );
@@ -272,4 +276,25 @@ it("restores a deleted task from its panel", async () => {
   await user.click(screen.getByRole("button", { name: "Restore" }));
 
   expect(fake.restore).toHaveBeenCalledWith(OPS, task(1, "").id);
+});
+
+it("offers to try again when a task couldn't be read", async () => {
+  const user = userEvent.setup({ delay: null });
+  const failed = { state: "failed" } as const;
+  const retry = vi.fn();
+  const fake = fakeController(
+    {},
+    {
+      watch: () => ({
+        snapshot: () => failed,
+        subscribe: () => () => {},
+        retry,
+      }),
+    },
+  );
+  renderPage(fake, { channelId: OPS, taskId: task(1, "").id });
+
+  await user.click(screen.getByRole("button", { name: "Retry" }));
+
+  expect(retry).toHaveBeenCalled();
 });

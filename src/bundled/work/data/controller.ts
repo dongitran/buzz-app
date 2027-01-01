@@ -37,10 +37,21 @@ export type BoardState = Readonly<{
   error?: string | undefined;
 }>;
 
+/** What a watch holds: also a first read that failed. */
+export type WatchedRead = TaskRead | Readonly<{ state: "failed" }>;
+
 /** One task kept current. */
 export type TaskWatch = Readonly<{
   /** Undefined while the first read is on its way. */
-  snapshot(): TaskRead | undefined;
+  snapshot(): WatchedRead | undefined;
+  subscribe(listener: () => void): () => void;
+  /** Reads again after a failure. */
+  retry(): void;
+}>;
+
+/** The task of a thread, for the chip on its first message. */
+export type ThreadTask = Readonly<{
+  snapshot(): Task | undefined;
   subscribe(listener: () => void): () => void;
 }>;
 
@@ -56,11 +67,15 @@ export type TaskWatch = Readonly<{
  *   over 4096 tasks is reopened with "#status" of OPEN_STATUSES, and
  *   `closedOmitted` is set.
  * - `sync` throws at 32 views per session: catch it and report "error".
- * - `watch` reads those views and opens none of its own. An id they do not
- *   hold gets one history read (limit 1): live, deleted or missing; read it
- *   again when the id leaves a view.
- * - Every view, timer and read ends when the last listener of `snapshot` or
- *   `watch` leaves, and when `session.lifetimeSignal` aborts.
+ * - `threadTask` keeps one such sync of its own channel while it has
+ *   listeners, shared by that channel's chips.
+ * - `watch` opens no view: it reads the board's or a chip's, when open. An id
+ *   they do not hold gets one history read (limit 1): live, deleted or
+ *   missing, or "failed" until `retry` or a change; read it again when the id
+ *   leaves a view.
+ * - Only the board covers every channel and reads threads.
+ * - Every view, timer and read ends when its last listener leaves, and when
+ *   `session.lifetimeSignal` aborts.
  *
  * Writing:
  * - An action that changes nothing (same assignee, same status, an empty
@@ -88,6 +103,7 @@ export type WorkController = Readonly<{
   snapshot(): BoardState;
   subscribe(listener: () => void): () => void;
   watch(channelId: string, id: string): TaskWatch;
+  threadTask(channelId: string, rootId: string): ThreadTask;
   /** Newest first. */
   history(channelId: string, id: string): Promise<readonly Revision[]>;
   /**

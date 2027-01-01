@@ -3,10 +3,10 @@ import { Button } from "../../../shared/design-system/ui/Button";
 import type { WorkController } from "../data/controller";
 import { workLink } from "../model/link";
 import { STATUS_LABELS } from "./format";
-import { useBoard } from "./hooks";
+import { useThreadTask } from "./hooks";
 import { usePeople } from "./people";
 
-/** The state of a thread's task beside its replies, from the board's views. */
+/** The state of a thread's task beside its replies. */
 export function SummaryChip({
   controller,
   channelId,
@@ -17,9 +17,7 @@ export function SummaryChip({
   controller: WorkController;
   rootId: string;
 }) {
-  const task = useBoard(controller).tasks.find(
-    (item) => item.channelId === channelId && item.root === rootId,
-  );
+  const task = useThreadTask(controller, channelId, rootId);
   const assignee = task?.content.assignee;
   const people = usePeople(assignee ? [assignee.pubkey] : []);
   if (!task) return null;
