@@ -21,6 +21,10 @@ type Fixing = Readonly<{
   onOpenThread(channelId: string, root: string): void;
 }>;
 
+/** Whether the button of this warning sends the task again. */
+export const sendsAgain = (code: Attention | undefined): boolean =>
+  !!code && code !== "repliedNotUpdated" && code !== "replyNotDelivered";
+
 /** What a person should check on a task, with the button that answers it. */
 export function TaskWarnings({
   now,

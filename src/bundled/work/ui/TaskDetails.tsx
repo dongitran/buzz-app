@@ -4,6 +4,7 @@ import type {
   BoardState,
   WorkController,
 } from "../data/controller";
+import { attention } from "../model/attention";
 import type { Task } from "../model/types";
 import type { TaskActions } from "./actions";
 import { CommentBox } from "./CommentBox";
@@ -13,7 +14,7 @@ import { TaskButtons } from "./TaskButtons";
 import { TaskFields } from "./TaskFields";
 import { TaskHistory } from "./TaskHistory";
 import { TaskText } from "./TaskText";
-import { TaskWarnings } from "./TaskWarnings";
+import { sendsAgain, TaskWarnings } from "./TaskWarnings";
 
 export type DetailsProps = Readonly<{
   controller: WorkController;
@@ -58,8 +59,7 @@ function useTaskAccess({ controller, board, task, actions }: DetailsProps) {
 }
 
 export function TaskDetails(props: DetailsProps) {
-  const { controller, board, task, viewer, actions } = props;
-  const now = useNow();
+  const { controller, task, viewer, actions } = props;
   const { assignee } = task.content;
   const { assignees, editable, locked, absent, agentName, reason } =
     useTaskAccess(props);
@@ -67,22 +67,11 @@ export function TaskDetails(props: DetailsProps) {
     <>
       {reason && <p className="text-caption text-subtle">{reason}</p>}
       <TaskText task={task} locked={locked} actions={actions} />
-      <TaskWarnings
-        task={task}
-        now={now}
-        activity={board.activity.get(task.id)}
-        absent={absent}
+      <TaskSteps
+        {...props}
         locked={locked}
+        absent={absent}
         agentName={agentName}
-        actions={actions}
-        onOpenThread={props.onOpenThread}
-      />
-      <TaskButtons
-        task={task}
-        viewer={viewer}
-        locked={locked}
-        absent={absent}
-        actions={actions}
       />
       <TaskFields
         task={task}
@@ -103,6 +92,43 @@ export function TaskDetails(props: DetailsProps) {
       {editable && (
         <DeleteButton task={task} locked={locked} actions={actions} />
       )}
+    </>
+  );
+}
+
+/** What to check on the task, and what can be done with it next. */
+function TaskSteps({
+  board,
+  task,
+  viewer,
+  actions,
+  onOpenThread,
+  locked,
+  absent,
+  agentName,
+}: DetailsProps & { locked: boolean; absent: boolean; agentName: string }) {
+  const now = useNow();
+  const activity = board.activity.get(task.id);
+  return (
+    <>
+      <TaskWarnings
+        task={task}
+        now={now}
+        activity={activity}
+        absent={absent}
+        locked={locked}
+        agentName={agentName}
+        actions={actions}
+        onOpenThread={onOpenThread}
+      />
+      <TaskButtons
+        task={task}
+        viewer={viewer}
+        locked={locked}
+        absent={absent}
+        actions={actions}
+        sendOffered={sendsAgain(attention(task, now, activity))}
+      />
     </>
   );
 }

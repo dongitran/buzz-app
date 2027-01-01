@@ -26,7 +26,8 @@ function specsOf(
       label: sendLabel(task),
       run: () => void actions.send(task),
       sends: true,
-      primary: true,
+      // Reviewed work is approved or sent back; sending again is the exception.
+      primary: task.content.status !== "in_review",
     },
     stop: { label: "Stop", run: () => void actions.stop(task) },
     approve: {
@@ -47,21 +48,28 @@ function specsOf(
   };
 }
 
+type ButtonsProps = Readonly<{
+  task: Task;
+  viewer: string;
+  locked: boolean;
+  absent: boolean;
+  actions: TaskActions;
+  /** A warning above already sends, and shows a changed text first. */
+  sendOffered: boolean;
+}>;
+
 export function TaskButtons({
   task,
   viewer,
   locked,
   absent,
   actions,
-}: {
-  task: Task;
-  viewer: string;
-  locked: boolean;
-  absent: boolean;
-  actions: TaskActions;
-}) {
+  sendOffered,
+}: ButtonsProps) {
   const [asking, setAsking] = useState(false);
-  const buttons = taskButtons(task);
+  const buttons = taskButtons(task).filter(
+    (button) => !(sendOffered && button === "send"),
+  );
   const specs = specsOf(task, viewer, actions, () => setAsking(true));
   return (
     <>
