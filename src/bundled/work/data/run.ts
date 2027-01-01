@@ -109,10 +109,10 @@ export class WorkActions {
   }
 
   readonly create = (input: NewTask): Promise<ActionResult> =>
-    guard(async () => {
+    guard(async (): Promise<ActionResult> => {
       const who = await this.access(input.channelId);
       if ("ok" in who) return who;
-      if (who.channel.channelType !== "stream")
+      if (who.channel.channelType !== "stream" || who.channel.huddle)
         return fail("failed", "Tasks can only be made in stream channels.");
       const first = creation(input, actor(who.viewer));
       if (first.kind === "refused") return fail(first.reason, first.message);
@@ -129,7 +129,7 @@ export class WorkActions {
     });
 
   readonly run = (base: Task, action: TaskAction): Promise<ActionResult> =>
-    this.exclusive(base.id, async () => {
+    this.exclusive(base.id, async (): Promise<ActionResult> => {
       const who = await this.access(base.channelId);
       if ("ok" in who) return who;
       return action.kind === "reply"
@@ -138,7 +138,7 @@ export class WorkActions {
     });
 
   readonly restore = (channelId: string, id: string): Promise<ActionResult> =>
-    this.exclusive(id, async () => {
+    this.exclusive(id, async (): Promise<ActionResult> => {
       const who = await this.access(channelId);
       if ("ok" in who) return who;
       for (let attempt = 0; attempt < ATTEMPTS; attempt++) {

@@ -13,6 +13,8 @@ export type ChannelOption = Readonly<{
   id: string;
   name: string;
   writable: boolean;
+  /** Who is in the channel; absent while its roster isn't read. */
+  members?: readonly string[] | undefined;
 }>;
 
 export type Assignable = Readonly<{

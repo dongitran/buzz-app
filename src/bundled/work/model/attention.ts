@@ -33,6 +33,15 @@ export function requestHash(title: string, description: string): string {
   return bytesToHex(sha256(utf8ToBytes(`${title}\n${description}`)));
 }
 
+/** Work that started long ago and has not been reported on since. */
+const stalled = (
+  startedAt: number | undefined,
+  now: number,
+): Attention | undefined =>
+  startedAt !== undefined && now - startedAt > STALLED_SECS
+    ? "stalled"
+    : undefined;
+
 function requestProblem(
   task: Task,
   now: number,
@@ -41,10 +50,7 @@ function requestProblem(
   const { dispatch, seq, status, startedAt } = task.content;
   // The current decision was never sent to the agent.
   if (dispatch?.seq !== seq) return "notSent";
-  if (status === "in_progress")
-    return startedAt !== undefined && now - startedAt > STALLED_SECS
-      ? "stalled"
-      : undefined;
+  if (status === "in_progress") return stalled(startedAt, now);
   const age = now - dispatch.at;
   if (!dispatch.message && age > NOT_SENT_SECS) return "notSent";
   const { agentRepliedAt } = activity;

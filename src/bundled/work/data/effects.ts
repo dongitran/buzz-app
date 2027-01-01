@@ -24,8 +24,13 @@ const LINK_ATTEMPTS = 3;
 
 export type Followed = Readonly<{
   task: Task;
+  /** A `!cancel` went out. */
+  stopSent?: boolean | undefined;
   warning?: "notSent" | "notStopped" | undefined;
 }>;
+
+/** "none" when there was no turn to stop. */
+type Stopped = "sent" | "none" | "failed";
 
 type Sent = Readonly<{ task: Task; sent: boolean }>;
 
@@ -157,13 +162,15 @@ async function cancel(
   channel: ChannelSummary,
   before: Task,
   agent: string,
-): Promise<boolean> {
+): Promise<Stopped> {
   const { dispatch } = before.content;
-  if (!dispatch || !isMember(channel, agent)) return true;
+  if (!dispatch || !isMember(channel, agent)) return "none";
   const message = await sentRequest(session, before, dispatch, agent);
   const root = before.root ?? message;
-  if (!root) return true;
-  return stopTurn(session, channel.id, agent, root, message ?? root);
+  if (!root) return "none";
+  const parent = message ?? root;
+  const sent = await stopTurn(session, channel.id, agent, root, parent);
+  return sent ? "sent" : "failed";
 }
 
 async function requestAgent(
@@ -299,9 +306,14 @@ export async function follow(
   after: Task,
   effects: Effects,
 ): Promise<Followed> {
-  const stopped =
-    !effects.cancel || (await cancel(session, channel, before, effects.cancel));
+  const stopped = effects.cancel
+    ? await cancel(session, channel, before, effects.cancel)
+    : "none";
   const { task, sent } = await announce(session, after, effects);
-  if (!stopped) return { task, warning: "notStopped" };
-  return sent ? { task } : { task, warning: "notSent" };
+  if (stopped === "failed") return { task, warning: "notStopped" };
+  return {
+    task,
+    ...(stopped === "sent" ? { stopSent: true } : {}),
+    ...(sent ? {} : { warning: "notSent" }),
+  };
 }

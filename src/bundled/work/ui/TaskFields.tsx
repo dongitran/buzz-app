@@ -26,7 +26,7 @@ export function TaskFields({
   locked: boolean;
   actions: TaskActions;
 }) {
-  const { due, assignee } = task.content;
+  const { assignee } = task.content;
   return (
     <div className={styles.stack}>
       <StatusSelect task={task} locked={locked} actions={actions} />
@@ -40,9 +40,9 @@ export function TaskFields({
       />
       <PrioritySelect task={task} locked={locked} actions={actions} />
       <DueField
-        due={due}
+        task={task}
         locked={locked}
-        onChange={(next) => actions.edit(task, { due: next })}
+        onChange={(base, due) => actions.edit(base, { due })}
       />
     </div>
   );
@@ -86,20 +86,24 @@ function PrioritySelect({ task, locked, actions }: SelectProps) {
   );
 }
 
-/** Saved when the field is left, not on each typed digit. */
+/** Saved when the field is left, not on each typed digit, against the task as it
+ * was when typing began, so a date set meanwhile isn't overwritten. */
 function DueField({
-  due,
+  task,
   locked,
   onChange,
 }: {
-  due: string | undefined;
+  task: Task;
   locked: boolean;
-  onChange(due: string | null): Promise<boolean>;
+  onChange(base: Task, due: string | null): Promise<boolean>;
 }) {
-  const [draft, setDraft] = useState<string>();
+  const [draft, setDraft] = useState<Readonly<{ base: Task; value: string }>>();
+  const { due } = task.content;
   const commit = async (incomplete: boolean): Promise<void> => {
-    if (draft === undefined) return;
-    if (!incomplete && draft !== (due ?? "")) await onChange(draft || null);
+    if (!draft) return;
+    const { base, value } = draft;
+    if (!incomplete && value !== (base.content.due ?? ""))
+      await onChange(base, value || null);
     setDraft(undefined);
   };
   return (
@@ -107,9 +111,11 @@ function DueField({
       <div className={styles.row}>
         <Input
           type="date"
-          value={draft ?? due ?? ""}
+          value={draft?.value ?? due ?? ""}
           disabled={locked}
-          onValueChange={setDraft}
+          onValueChange={(value) =>
+            setDraft((held) => ({ base: held?.base ?? task, value }))
+          }
           onBlur={(event) =>
             void commit(event.currentTarget.validity.badInput === true)
           }
@@ -119,7 +125,7 @@ function DueField({
             size="xs"
             variant="ghost"
             disabled={locked}
-            onClick={() => void onChange(null)}
+            onClick={() => void onChange(task, null)}
           >
             Clear
           </Button>

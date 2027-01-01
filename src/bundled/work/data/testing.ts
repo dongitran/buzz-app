@@ -35,6 +35,8 @@ type Channel = {
   type: "stream" | "dm" | "forum";
   roles: Record<string, string>;
   updated: number;
+  /** Seconds the channel lasts without activity, for a temporary one. */
+  ttl?: number;
 };
 
 type Sink = Readonly<{ filter: ArtifactSyncFilter; sink: ArtifactSyncSink }>;
@@ -141,6 +143,17 @@ class FakeRelay {
     return id;
   }
 
+  /** A temporary voice room, described the way the relay describes one. */
+  addHuddle(members: Readonly<Record<string, string>>): string {
+    const id = this.addChannel("", members);
+    const channel = this.channels.get(id);
+    if (channel) {
+      channel.name = `huddle-${id.slice(0, 8)}`;
+      channel.ttl = 3600;
+    }
+    return id;
+  }
+
   removeMember(channelId: string, pubkey: string) {
     const channel = this.channels.get(channelId);
     if (!channel) return;
@@ -165,7 +178,12 @@ class FakeRelay {
           kind: 39000,
           created_at: channel.updated,
           content: "",
-          tags: [...base, ["name", channel.name], ["private"]],
+          tags: [
+            ...base,
+            ["name", channel.name],
+            ["private"],
+            ...(channel.ttl ? [["ttl", String(channel.ttl)]] : []),
+          ],
         }),
         signed(this.relay, {
           kind: 39001,

@@ -50,8 +50,10 @@ function useTextDraft(task: Task) {
   // An unchanged draft of an older version follows the task again.
   const edit =
     draft && (patch || draft.base.eventId === task.eventId) ? draft : undefined;
-  const title = edit?.title ?? task.title;
-  const description = edit?.description ?? task.content.description;
+  const { title, description } = edit ?? {
+    title: task.title,
+    description: task.content.description,
+  };
   return {
     edit,
     patch,

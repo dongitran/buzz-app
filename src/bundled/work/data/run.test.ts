@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { eventDto } from "../../../features/relay/events";
 import { signed } from "../../../features/relay/testing";
+import { formatPublicKey } from "../../../shared/identity/public-key";
 import { requestHash } from "../model/attention";
 import { derivedTaskId } from "../model/ids";
 import { requestMessage } from "../model/message";
@@ -282,6 +283,15 @@ describe("acting on a task", () => {
     expect(linked.content.dispatch?.message).toBe(dispatch?.message);
   });
 
+  it("says when a stop message went out", async () => {
+    const { work, draft } = await setup();
+    const task = ok(await work.create(draft));
+    expect(await work.run(task, { kind: "stop" })).toMatchObject({
+      ok: true,
+      stopSent: true,
+    });
+  });
+
   it("warns when the agent cannot be told to stop", async () => {
     const { f, work, draft } = await setup();
     const task = ok(await work.create(draft));
@@ -300,6 +310,7 @@ describe("acting on a task", () => {
     const result = await work.run(task, { kind: "stop" });
     expect(ok(result).content.status).toBe("backlog");
     expect(result).not.toHaveProperty("warning");
+    expect(result).not.toHaveProperty("stopSent");
     expect(sentSince(f, before)).toEqual(["revision"]);
     // Nor can it be asked again.
     expect(await work.run(ok(result), { kind: "send" })).toMatchObject({
@@ -460,5 +471,47 @@ describe("who may write", () => {
         priority: "none",
       }),
     ).toMatchObject({ reason: "unsupported" });
+  });
+});
+
+describe("who and where", () => {
+  it("names somebody without a profile by their short public key", async () => {
+    const stranger = "cd".repeat(32);
+    const { f, work, draft } = await setup({ [stranger]: "member" });
+    const task = ok(
+      await work.create({
+        ...draft,
+        assignee: { pubkey: stranger, agent: false },
+      }),
+    );
+    expect(task.content.assignee?.pubkey).toBe(stranger);
+    const message = f.relay.messages.at(-1)?.content ?? "";
+    expect(message).toContain(formatPublicKey(stranger));
+    expect(message).not.toContain(stranger.slice(0, 10));
+  });
+
+  it("keeps tasks out of a huddle", async () => {
+    const { f, work, draft } = await setup();
+    const huddle = f.relay.addHuddle({ [f.scout.pubkey]: "bot" });
+    f.announceChannels();
+    expect(await work.create({ ...draft, channelId: huddle })).toMatchObject({
+      ok: false,
+    });
+    expect(f.relay.published).toEqual([]);
+  });
+
+  it("explains a thread whose first message is gone", async () => {
+    const { f, channel, work, draft } = await setup();
+    const root = f.say(f.bob, channel, "Backup");
+    f.relay.deleted.add(root);
+    const result = await work.create({
+      ...draft,
+      source: { messageId: root, threadRootId: root },
+    });
+    expect(result).toMatchObject({ ok: false });
+    expect(result).not.toHaveProperty(
+      "message",
+      expect.stringContaining("conversation anchor"),
+    );
   });
 });

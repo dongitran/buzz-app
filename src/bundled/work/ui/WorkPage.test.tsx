@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -443,4 +449,60 @@ it("offers a channel's first task only where one can be added", async () => {
   expect(
     screen.queryByRole("button", { name: "Create a task" }),
   ).not.toBeInTheDocument();
+});
+
+it("says a stop went out only when it did", async () => {
+  const user = userEvent.setup({ delay: null });
+  const busy = task(1, "Audit", { assignee: scout });
+  const fake = fakeController({ tasks: [busy] });
+  renderPage(fake, { channelId: OPS, taskId: busy.id });
+  const panel = screen.getByRole("complementary", { name: "Task" });
+  const stop = () =>
+    user.click(within(panel).getByRole("button", { name: "Stop" }));
+
+  await stop();
+  expect(screen.queryByText(/Stop sent/)).not.toBeInTheDocument();
+
+  fake.run.mockResolvedValue({ ok: true, task: busy, stopSent: true });
+  await stop();
+  expect(await screen.findByText(/Stop sent/)).toBeVisible();
+});
+
+it("saves a due date against the task as it was when typing began", async () => {
+  const before = task(1, "Audit");
+  const fake = fakeController({ tasks: [before] });
+  renderPage(fake, { channelId: OPS, taskId: before.id });
+  const due = screen.getByLabelText("Due date");
+
+  fireEvent.change(due, { target: { value: "2027-01-20" } });
+  act(() =>
+    fake.set({
+      tasks: [
+        { ...task(1, "Audit", { due: "2027-01-05" }), eventId: "f".repeat(64) },
+      ],
+    }),
+  );
+  fireEvent.blur(due);
+
+  await vi.waitFor(() =>
+    expect(fake.run).toHaveBeenCalledWith(before, {
+      kind: "edit",
+      patch: { due: "2027-01-20" },
+    }),
+  );
+});
+
+it("says on a card when its assignee left the channel", () => {
+  renderPage(
+    fakeController({
+      channels: [{ id: OPS, name: "ops", writable: true, members: [ME] }],
+      tasks: [task(1, "Audit", { assignee: scout })],
+    }),
+  );
+
+  expect(
+    within(screen.getByRole("article", { name: "Audit" })).getByText(
+      "Not in this channel",
+    ),
+  ).toBeVisible();
 });

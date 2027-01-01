@@ -8,7 +8,7 @@ import { Button } from "../../../shared/design-system/ui/Button";
 import { EmptyState } from "../../../shared/design-system/ui/EmptyState";
 import type { ChannelOption, WorkController } from "../data/controller";
 import { type TaskActions, useTaskActions } from "./actions";
-import { Board, BoardNotice, NoTasks } from "./Board";
+import { BoardNotice, Columns } from "./Board";
 import { useBoard, useBoardView, useTaskFocus } from "./hooks";
 import { ActionDialog } from "./ReviewSend";
 import { TaskForm } from "./TaskForm";
@@ -77,6 +77,15 @@ function ChannelBoard(props: Props & { channel: ChannelOption }) {
   );
 }
 
+type ContentProps = Props &
+  Readonly<{
+    channel: ChannelOption;
+    actions: TaskActions;
+    selected: string | undefined;
+    onSelect(taskId: string): void;
+    onNew(): void;
+  }>;
+
 /** The channel's board, or the task opened from it. */
 function Content({
   controller,
@@ -87,15 +96,9 @@ function Content({
   selected,
   onSelect,
   onNew,
-}: Props & {
-  channel: ChannelOption;
-  actions: TaskActions;
-  selected: string | undefined;
-  onSelect(taskId: string): void;
-  onNew(): void;
-}) {
+}: ContentProps) {
   const board = useBoard(controller);
-  const view = useBoardView(controller, board);
+  const view = useBoardView(board);
   const focus = useTaskFocus(selected);
   if (selected)
     return (
@@ -119,21 +122,17 @@ function Content({
   const tasks = board.tasks.filter((task) => task.channelId === channel.id);
   return (
     <div className={styles.body} ref={focus.board} tabIndex={-1}>
-      {tasks.length || board.closedOmitted ? (
-        <Board
-          tasks={tasks}
-          closedOmitted={board.closedOmitted}
-          view={view}
-          actions={actions}
-          onOpen={(task) => onSelect(task.id)}
-          onOpenThread={onOpenThread}
-        />
-      ) : (
-        <NoTasks
-          onNew={channel.writable ? onNew : undefined}
-          reason="You can read this channel, but not add tasks to it."
-        />
-      )}
+      <Columns
+        total={tasks.length}
+        onNew={channel.writable ? onNew : undefined}
+        reason="You can read this channel, but not add tasks to it."
+        tasks={tasks}
+        closedOmitted={board.closedOmitted}
+        view={view}
+        actions={actions}
+        onOpen={(task) => onSelect(task.id)}
+        onOpenThread={onOpenThread}
+      />
     </div>
   );
 }

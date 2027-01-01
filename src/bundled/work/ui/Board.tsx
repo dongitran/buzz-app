@@ -28,7 +28,7 @@ export type BoardProps = Readonly<{
   onOpenThread(channelId: string, root: string): void;
 }>;
 
-export function Board({ tasks, closedOmitted, ...card }: BoardProps) {
+function Board({ tasks, closedOmitted, ...card }: BoardProps) {
   const { view, actions } = card;
   const people = usePeople(
     tasks.flatMap((task) => task.content.assignee?.pubkey ?? []),
@@ -98,15 +98,29 @@ function Column({
   );
 }
 
-/** What stands in for a board with no tasks yet. */
-export function NoTasks({
-  onNew,
-  reason,
-}: {
+type NoTasksProps = Readonly<{
   /** Absent where the viewer can't add a task, which `reason` explains. */
   onNew: (() => void) | undefined;
   reason: string;
-}) {
+}>;
+
+/** The columns, or the first step where there are no tasks at all. */
+export function Columns({
+  total,
+  onNew,
+  reason,
+  ...board
+}: BoardProps &
+  NoTasksProps & {
+    /** Tasks before any filter. */
+    total: number;
+  }) {
+  if (!total && !board.closedOmitted)
+    return <NoTasks onNew={onNew} reason={reason} />;
+  return <Board {...board} />;
+}
+
+function NoTasks({ onNew, reason }: NoTasksProps) {
   return (
     <div className={styles.board}>
       <div className={styles.grow}>

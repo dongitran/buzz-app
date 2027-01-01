@@ -117,7 +117,9 @@ describe("the board", () => {
     h.f.announceChannels();
     await vi.waitFor(() => expect(changed).toHaveBeenCalled());
     expect(h.work.snapshot().channels).not.toBe(channels);
-    expect(h.work.snapshot().channels).toEqual(channels);
+    expect(h.work.snapshot().channels[0]?.members).not.toContain(
+      h.f.scout.pubkey,
+    );
   });
 
   it("follows a channel joined while it is shown", async () => {
@@ -147,6 +149,17 @@ describe("the board", () => {
     await h.add("There", later);
     await vi.waitFor(() => expect(h.titles()).toEqual(["Here", "There"]));
     expect(seen).not.toContain("loading");
+  });
+
+  it("leaves huddles out", async () => {
+    const h = await setup();
+    const huddle = h.f.relay.addHuddle(h.members);
+    h.f.announceChannels();
+    h.watchBoard();
+    await h.ready();
+    const ids = h.work.snapshot().channels.map((channel) => channel.id);
+    expect(ids).toContain(h.channel);
+    expect(ids).not.toContain(huddle);
   });
 
   it("says so when the session has no room for another view, and tries again", async () => {

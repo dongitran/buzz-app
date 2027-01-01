@@ -33,6 +33,8 @@ type Props = Readonly<{
   channels?: readonly ChannelOption[] | undefined;
   draft: FormDraft;
   update(next: Partial<FormDraft>): void;
+  fieldsRef: Ref<HTMLDivElement>;
+  titleRef: Ref<HTMLInputElement>;
 }>;
 
 export function TaskFormFields({
@@ -43,31 +45,15 @@ export function TaskFormFields({
   update,
   fieldsRef,
   titleRef,
-}: Props & {
-  fieldsRef: Ref<HTMLDivElement>;
-  titleRef: Ref<HTMLInputElement>;
-}) {
+}: Props) {
   const assignees = useAssignees(controller, draft.channelId || undefined);
   return (
     <div className={styles.stack} ref={fieldsRef}>
       {channels && (
-        <Select
-          label="Channel"
-          variant="field"
-          placeholder="Choose a channel"
+        <ChannelSelect
+          channels={channels}
           value={draft.channelId}
-          groups={[
-            {
-              label: "",
-              options: channels.map(({ id, name }) => ({
-                value: id,
-                label: `#${name}`,
-              })),
-            },
-          ]}
-          onValueChange={(channelId) =>
-            update({ channelId, assignee: undefined })
-          }
+          onChange={(channelId) => update({ channelId, assignee: undefined })}
         />
       )}
       <TextFields draft={draft} update={update} titleRef={titleRef} />
@@ -90,11 +76,36 @@ export function TaskFormFields({
   );
 }
 
+function ChannelSelect({
+  channels,
+  value,
+  onChange,
+}: {
+  channels: readonly ChannelOption[];
+  value: string;
+  onChange(channelId: string): void;
+}) {
+  const options = channels.map(({ id, name }) => ({
+    value: id,
+    label: `#${name}`,
+  }));
+  return (
+    <Select
+      label="Channel"
+      variant="field"
+      placeholder="Choose a channel"
+      value={value}
+      groups={[{ label: "", options }]}
+      onValueChange={onChange}
+    />
+  );
+}
+
 function TextFields({
   draft,
   update,
   titleRef,
-}: Pick<Props, "draft" | "update"> & { titleRef: Ref<HTMLInputElement> }) {
+}: Pick<Props, "draft" | "update" | "titleRef">) {
   return (
     <>
       <Field label="Title" error={draft.title && titleError(draft.title)}>

@@ -5,7 +5,8 @@ import type {
 import type { RelaySession } from "../../../features/relay/session";
 import { supportsWork } from "../data/create";
 
-/** Whether a channel shows a Tasks tab: a stream channel, guests included. */
+/** Whether a channel shows a Tasks tab: a stream channel that is not a huddle,
+ * guests included. */
 export function hasTaskTab(
   channel: ChannelSummary,
   session: RelaySession,
@@ -13,6 +14,7 @@ export function hasTaskTab(
   return (
     supportsWork(session) &&
     channel.channelType === "stream" &&
+    !channel.huddle &&
     !channel.archived
   );
 }

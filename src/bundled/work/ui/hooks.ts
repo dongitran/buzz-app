@@ -101,38 +101,6 @@ export function useNow(): number {
   return now;
 }
 
-/**
- * Who can be given a task in each channel. A channel still being read, or whose
- * read failed, is absent, so nobody is reported missing on a guess.
- */
-export function useMembers(
-  controller: WorkController,
-  channelIds: readonly string[],
-  revision: unknown,
-): ReadonlyMap<string, ReadonlySet<string>> {
-  const key = [...new Set(channelIds)].sort().join(" ");
-  const [members, setMembers] = useState(
-    () => new Map<string, ReadonlySet<string>>(),
-  );
-  useEffect(() => {
-    // Read again when the channels change: membership moves with them.
-    void revision;
-    let live = true;
-    for (const channelId of key ? key.split(" ") : [])
-      controller.assignees(channelId).then(
-        (list) => {
-          const pubkeys = new Set(list.map((member) => member.pubkey));
-          if (live) setMembers((held) => new Map(held).set(channelId, pubkeys));
-        },
-        () => {},
-      );
-    return () => {
-      live = false;
-    };
-  }, [controller, key, revision]);
-  return members;
-}
-
 export function useAssignees(
   controller: WorkController,
   channelId: string | undefined,
@@ -143,7 +111,7 @@ export function useAssignees(
     list?: readonly Assignable[];
   }>();
   useEffect(() => {
-    // Read again when the channels change, as `useMembers` does.
+    // Read again when the channels change: membership moves with them.
     void revision;
     if (!channelId) return;
     let live = true;
@@ -188,15 +156,19 @@ export type BoardView = Readonly<{
   now: number;
 }>;
 
-export function useBoardView(
-  controller: WorkController,
-  board: BoardState,
-): BoardView {
+export function useBoardView(board: BoardState): BoardView {
   const now = useNow();
-  const assigned = board.tasks
-    .filter((task) => task.content.assignee)
-    .map((task) => task.channelId);
-  const members = useMembers(controller, assigned, board.channels);
+  // A channel whose roster isn't read is left out, so nobody is reported
+  // missing on a guess.
+  const members = useMemo(
+    () =>
+      new Map(
+        board.channels.flatMap(({ id, members }) =>
+          members ? [[id, new Set(members)] as const] : [],
+        ),
+      ),
+    [board.channels],
+  );
   const writable = new Set(
     board.channels.filter((item) => item.writable).map((item) => item.id),
   );

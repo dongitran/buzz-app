@@ -1,12 +1,22 @@
 import type { Ref } from "react";
 import type { BoardState } from "../data/controller";
 import type { TaskActions } from "./actions";
-import { Board, NoTasks } from "./Board";
+import { Columns } from "./Board";
 import { useBoardView, useTaskFocus } from "./hooks";
 import { TaskPanel } from "./TaskPanel";
 import styles from "./Work.module.css";
 import { type Filter, filterTasks, WorkFilters } from "./WorkFilters";
 import type { WorkPageProps } from "./WorkPage";
+
+type Props = WorkPageProps &
+  Readonly<{
+    board: BoardState;
+    actions: TaskActions;
+    filter: Filter;
+    onFilter(filter: Filter): void;
+    /** Absent when no channel can take a new task. */
+    onNew: (() => void) | undefined;
+  }>;
 
 /** The page's filters and board, with the task of its address beside them. */
 export function WorkBoard({
@@ -16,16 +26,9 @@ export function WorkBoard({
   onFilter,
   onNew,
   ...page
-}: WorkPageProps & {
-  board: BoardState;
-  actions: TaskActions;
-  filter: Filter;
-  onFilter(filter: Filter): void;
-  /** Absent when no channel can take a new task. */
-  onNew: (() => void) | undefined;
-}) {
-  const { controller, viewer, route, onRoute, onOpenThread } = page;
-  const view = useBoardView(controller, board);
+}: Props) {
+  const { viewer, route, onRoute, onOpenThread } = page;
+  const view = useBoardView(board);
   const open = route.channelId && route.taskId;
   const focus = useTaskFocus(open ? route.taskId : undefined);
   return (
@@ -41,23 +44,17 @@ export function WorkBoard({
         ref={focus.board}
         tabIndex={-1}
       >
-        {board.tasks.length || board.closedOmitted ? (
-          <Board
-            tasks={filterTasks(board.tasks, filter, viewer)}
-            closedOmitted={board.closedOmitted}
-            view={view}
-            actions={actions}
-            onOpen={(task) =>
-              onRoute({ channelId: task.channelId, taskId: task.id })
-            }
-            onOpenThread={onOpenThread}
-          />
-        ) : (
-          <NoTasks
-            onNew={onNew}
-            reason="Join a stream channel you can post in to create tasks."
-          />
-        )}
+        <Columns
+          total={board.tasks.length}
+          onNew={onNew}
+          reason="Join a stream channel you can post in to create tasks."
+          tasks={filterTasks(board.tasks, filter, viewer)}
+          closedOmitted={board.closedOmitted}
+          view={view}
+          actions={actions}
+          onOpen={({ channelId, id }) => onRoute({ channelId, taskId: id })}
+          onOpenThread={onOpenThread}
+        />
         {route.channelId && route.taskId && (
           <TaskAside
             {...page}

@@ -65,10 +65,12 @@ function noticeFor(
   if (!result.ok) return { text: result.message, tone: "error" };
   if (result.warning) return { text: WARNINGS[result.warning], tone: "error" };
   if (kind === "stop")
-    return {
-      text: "Stop sent. The agent stops at once only for people it listens to.",
-      tone: "info",
-    };
+    return result.stopSent
+      ? {
+          text: "Stop sent. The agent stops at once only for people it listens to.",
+          tone: "info",
+        }
+      : undefined;
   return kind === "reply"
     ? { text: "Reply sent.", tone: "success" }
     : undefined;
@@ -103,7 +105,7 @@ function useRunner(controller: WorkController) {
     kind: TaskAction["kind"] | "restore",
     call: () => Promise<ActionResult>,
   ): Promise<boolean> {
-    const done = await exclusive(taskId, async () => {
+    const done = await exclusive(taskId, async (): Promise<boolean> => {
       const result = await call();
       const notice = noticeFor(result, kind);
       if (notice) notify(notice.text, notice.tone);
@@ -194,9 +196,9 @@ export function useTaskActions(controller: WorkController): TaskActions {
     action: TaskAction,
     always = false,
   ): Promise<boolean> => {
-    const read = await runner.exclusive(task.id, async () => ({
-      editor: await controller.textEditedByOther(task),
-    }));
+    const read = await runner.exclusive(task.id, () =>
+      controller.textEditedByOther(task).then((editor) => ({ editor })),
+    );
     if (!read) return false;
     // Text someone else wrote goes out in this person's name: show it first.
     if ((read.editor || always) && !(await review(task, read.editor)))

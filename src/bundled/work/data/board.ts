@@ -32,10 +32,11 @@ const chunks = (ids: readonly string[]) => {
   return parts;
 };
 
-const option = ({ id, name, readOnly }: ChannelSummary) => ({
+const option = ({ id, name, readOnly, members }: ChannelSummary) => ({
   id,
   name,
   writable: !readOnly,
+  members,
 });
 
 const sameRoster = (a: readonly string[] = [], b: readonly string[] = []) =>

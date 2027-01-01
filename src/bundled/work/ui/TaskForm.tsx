@@ -68,6 +68,19 @@ function useCreate(
   return { saving, create };
 }
 
+/** Where the form starts: the channel when there is a choice, else the title. */
+function useFirstField(channelChosen: boolean) {
+  const fields = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLInputElement>(null);
+  // The channel's select takes no ref; it is the first of the form's.
+  const first = () =>
+    (channelChosen
+      ? title.current
+      : fields.current?.querySelector<HTMLElement>('[role="combobox"]')) ??
+    true;
+  return { fields, title, first };
+}
+
 export function TaskForm({
   controller,
   viewer,
@@ -87,15 +100,7 @@ export function TaskForm({
 }) {
   const [draft, setDraft] = useState(() => firstDraft(initial, channels));
   const { saving, create } = useCreate(controller, initial.source, onCreated);
-  const fields = useRef<HTMLDivElement>(null);
-  const title = useRef<HTMLInputElement>(null);
-  // The first field still to fill: the channel, else the title. The channel's
-  // select takes no ref; it is the first of the form's.
-  const firstField = () =>
-    (draft.channelId
-      ? title.current
-      : fields.current?.querySelector<HTMLElement>('[role="combobox"]')) ??
-    true;
+  const focus = useFirstField(!!draft.channelId);
   return (
     <Dialog
       open
@@ -103,7 +108,7 @@ export function TaskForm({
       preventClose={saving}
       dismissOnOutsideClick={false}
       onOpenChange={(open) => !open && onClose()}
-      initialFocus={firstField}
+      initialFocus={focus.first}
       actions={
         <FormActions
           saving={saving}
@@ -114,8 +119,8 @@ export function TaskForm({
       }
     >
       <TaskFormFields
-        fieldsRef={fields}
-        titleRef={title}
+        fieldsRef={focus.fields}
+        titleRef={focus.title}
         controller={controller}
         viewer={viewer}
         channels={channels}

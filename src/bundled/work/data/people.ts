@@ -1,14 +1,17 @@
 import type { ChannelSummary } from "../../../features/relay/contracts";
 import type { RelaySession } from "../../../features/relay/session";
+import { formatPublicKey } from "../../../shared/identity/public-key";
 import type { Assignable } from "./controller";
 
 /** One `ensure` of profiles stays well under the cache's capacity. */
 const PROFILE_BATCH = 500;
 const READY_TIMEOUT_MS = 10_000;
 
-/** Stream channels the viewer joined: the ones a board shows. */
+/** Stream channels the viewer joined, the ones a board shows; not huddles,
+ * which are temporary rooms. */
 export const holdsTasks = (channel: ChannelSummary): boolean =>
   channel.channelType === "stream" &&
+  !channel.huddle &&
   !channel.archived &&
   channel.viewerMembership?.joined === true;
 
@@ -90,7 +93,8 @@ export async function namesOf(
 ): Promise<(pubkey: string) => string> {
   await loadProfiles(session, pubkeys);
   const profiles = session.profiles.snapshot();
-  return (pubkey) => profiles.get(pubkey)?.name ?? pubkey.slice(0, 10);
+  return (pubkey) =>
+    profiles.get(pubkey)?.name || formatPublicKey(pubkey) || "Someone";
 }
 
 export async function assignees(

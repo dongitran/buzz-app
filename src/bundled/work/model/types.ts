@@ -183,6 +183,8 @@ export type ActionResult =
       task: Task;
       /** The task changed, but a message did not go out. */
       warning?: "notSent" | "notStopped" | undefined;
+      /** A `!cancel` went out. */
+      stopSent?: boolean | undefined;
     }>
   | Readonly<{
       ok: false;

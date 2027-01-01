@@ -60,10 +60,16 @@ it("offers a task from a message only where the viewer can write one", () => {
     session(true, { archived: true }),
     session(true, { channelType: "forum" }),
     session(true, { channelType: "dm" }),
+    session(true, { huddle: true }),
   ])
     expect(canCreateFrom(message, blocked)).toBe(false);
   const unsent = { ...(message as object), delivery: "sending" } as never;
   expect(canCreateFrom(unsent, session(true))).toBe(false);
+});
+
+it("gives a huddle no Tasks tab", () => {
+  const huddle = { ...channel, huddle: true } as never;
+  expect(hasTaskTab(huddle, session(true))).toBe(false);
 });
 
 it("shows guests a channel's Tasks tab", () => {

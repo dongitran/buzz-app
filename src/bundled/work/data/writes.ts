@@ -33,6 +33,10 @@ function refusedAs(refusal: Refusal, message: string): Written {
   if (refusal === "rate-limited")
     return failed("The relay is busy. Try again in a moment.");
   if (refusal === "too-large") return failed("This task is too large to save.");
+  if (/root must be an existing conversation anchor/i.test(message))
+    return failed(
+      "The first message of this thread is no longer there. Create the task from the Work page instead.",
+    );
   return failed(
     `The relay refused the change: ${message.replace(/^[a-z-]+:\s*/, "")}`,
   );
