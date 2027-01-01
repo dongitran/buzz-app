@@ -7,15 +7,12 @@ import {
   AGENT,
   CALL,
   CHANNEL,
-  dataMessage,
+  fakeThread,
 } from "../../src/bundled/agent-calls/board/testing";
 import type {
   BoardPointer,
   BoardShown,
 } from "../../src/features/agent-calls/contracts";
-import type { ChannelMessage } from "../../src/features/relay/contracts";
-import type { RelaySession } from "../../src/features/relay/session";
-import type { ThreadSnapshot } from "../../src/features/relay/threads";
 import "../../src/shared/styles/globals.css";
 
 declare global {
@@ -31,10 +28,8 @@ declare global {
 }
 
 const CARD = "c".repeat(64);
-let state: {
-  replies: readonly ChannelMessage[];
-  pointer?: BoardPointer;
-} = { replies: [] };
+const thread = fakeThread();
+let pointer: BoardPointer | undefined;
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
@@ -42,56 +37,30 @@ const subscribe = (listener: () => void) => {
     listeners.delete(listener);
   };
 };
-const change = (next: Partial<typeof state>) => {
-  state = { ...state, ...next };
-  for (const listener of listeners) listener();
-};
-
-const view = {
-  snapshot: (): ThreadSnapshot => ({
-    status: "ready",
-    root: undefined,
-    replies: state.replies,
-    error: undefined,
-    canLoadMore: false,
-    limited: false,
-  }),
-  subscribe,
-  refresh: async () => {},
-  loadMore: async () => {},
-  dispose: () => {},
-};
-const session = { thread: () => view } as unknown as RelaySession;
 
 window.board = {
   shown: [],
-  draw(id, payload) {
-    const message = dataMessage(
-      "voice-board",
-      { call: CALL, agent: AGENT, ...payload },
-      { id },
-    );
-    change({
-      replies: [...state.replies.filter((row) => row.id !== id), message],
-    });
+  draw: thread.draw,
+  point(next) {
+    pointer = next;
+    for (const listener of listeners) listener();
   },
-  point: (pointer) => change({ pointer }),
 };
 
 if (new URLSearchParams(location.search).has("dark"))
   document.documentElement.dataset.colorMode = "dark";
 
 function Page() {
-  const { pointer } = useSyncExternalStore(subscribe, () => state);
+  const current = useSyncExternalStore(subscribe, () => pointer);
   return (
     <main style={{ maxWidth: "45rem", margin: "0 auto", padding: "1rem" }}>
       <Board
-        session={session}
+        session={thread.session}
         channelId={CHANNEL}
         call={CALL}
         agent={{ pubkey: AGENT, name: "Bee" }}
         card={CARD}
-        pointer={pointer}
+        pointer={current}
         onShown={(result) => window.board.shown.push(result)}
       />
     </main>

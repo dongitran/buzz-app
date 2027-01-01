@@ -60,7 +60,11 @@ function usePeople(relay: RelayData, pubkeys: readonly string[]) {
 function Pictures({
   people,
 }: {
-  people: readonly { pubkey: string; name: string; picture?: string }[];
+  people: readonly {
+    pubkey: string;
+    name: string;
+    picture?: string | undefined;
+  }[];
 }) {
   return (
     <span className={styles.pictures}>

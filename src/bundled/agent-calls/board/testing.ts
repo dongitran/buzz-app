@@ -1,6 +1,8 @@
 /** Messages of one call as the relay hands them to the app, one of each kind the
  * contract gives, for the tests next to this folder. */
 import type { ChannelMessage } from "../../../features/relay/contracts";
+import type { RelaySession } from "../../../features/relay/session";
+import type { ThreadSnapshot } from "../../../features/relay/threads";
 
 export const AGENT = "1".repeat(64);
 export const ANN = "a".repeat(64);
@@ -128,4 +130,62 @@ export function dataMessage(
     participants: [],
     ...changes,
   } as ChannelMessage;
+}
+
+/** A session with one thread that a test fills, as a relay would. */
+export function fakeThread(root?: ChannelMessage) {
+  let replies: readonly ChannelMessage[] = [];
+  let status: ThreadSnapshot["status"] = "ready";
+  const listeners = new Set<() => void>();
+  const changed = () => {
+    for (const listener of listeners) listener();
+  };
+  const counts = { opened: 0, disposed: 0, refreshed: 0 };
+  const view = {
+    snapshot: (): ThreadSnapshot => ({
+      status,
+      root,
+      replies,
+      error: undefined,
+      canLoadMore: false,
+      limited: false,
+    }),
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    refresh: async () => {
+      counts.refreshed += 1;
+    },
+    loadMore: async () => {},
+    dispose: () => {
+      counts.disposed += 1;
+    },
+  };
+  const session = {
+    thread: () => {
+      counts.opened += 1;
+      return view;
+    },
+  } as unknown as RelaySession;
+  return {
+    session,
+    counts,
+    /** Writes a board, or changes the one with this message ID. */
+    draw(id: string, payload: object) {
+      const message = dataMessage(
+        "voice-board",
+        { call: CALL, agent: AGENT, ...payload },
+        { id },
+      );
+      replies = [...replies.filter((row) => row.id !== id), message];
+      changed();
+    },
+    fail() {
+      status = "error";
+      changed();
+    },
+  };
 }
