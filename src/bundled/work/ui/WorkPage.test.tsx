@@ -1,0 +1,211 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { cleanup, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { WorkLink } from "../model/link";
+import {
+  BEA,
+  fakeController,
+  ME,
+  OPS,
+  renderWork,
+  restoreBrowser,
+  SCOUT,
+  stubBrowser,
+  task,
+} from "./work-fixtures";
+import { WorkPage } from "./WorkPage";
+
+beforeEach(stubBrowser);
+afterEach(() => {
+  cleanup();
+  restoreBrowser();
+});
+
+function renderPage(
+  fake: ReturnType<typeof fakeController>,
+  route: WorkLink = {},
+) {
+  return renderWork(
+    <WorkPage
+      controller={fake.controller}
+      viewer={ME}
+      route={route}
+      onRoute={vi.fn()}
+      onOpenThread={vi.fn()}
+    />,
+  );
+}
+
+const column = (name: string) => screen.getByRole("region", { name });
+const scout = { pubkey: SCOUT, agent: true };
+
+it("puts tasks in their status column and filters the unassigned ones", async () => {
+  const user = userEvent.setup();
+  renderPage(
+    fakeController({
+      tasks: [
+        task(1, "Write notes"),
+        task(2, "Fix build", {
+          status: "in_progress",
+          assignee: { pubkey: ME, agent: false },
+        }),
+      ],
+    }),
+  );
+
+  expect(within(column("Todo")).getByText("Write notes")).toBeVisible();
+  expect(within(column("In progress")).getByText("Fix build")).toBeVisible();
+
+  await user.click(screen.getByRole("combobox", { name: "Assignee" }));
+  await user.click(await screen.findByRole("option", { name: "Unassigned" }));
+
+  expect(screen.queryByText("Fix build")).not.toBeInTheDocument();
+  expect(screen.getByText("Write notes")).toBeVisible();
+});
+
+it("asks before a move would send to the agent, and obeys the answer", async () => {
+  const user = userEvent.setup();
+  const parked = task(1, "Review", { status: "backlog", assignee: scout });
+  const fake = fakeController({ tasks: [parked] });
+  renderPage(fake);
+
+  const moveToTodo = async () => {
+    await user.click(screen.getByRole("button", { name: "Move Review" }));
+    await user.click(
+      await screen.findByRole("menuitemradio", { name: "Todo" }),
+    );
+    return screen.findByRole("dialog", { name: "Send to agent?" });
+  };
+  await user.click(
+    within(await moveToTodo()).getByRole("button", { name: "Move only" }),
+  );
+  expect(fake.run).toHaveBeenLastCalledWith(parked, {
+    kind: "move",
+    status: "todo",
+    send: false,
+  });
+  expect(fake.textEditedByOther).not.toHaveBeenCalled();
+
+  await user.click(
+    within(await moveToTodo()).getByRole("button", { name: "Send" }),
+  );
+  expect(fake.run).toHaveBeenLastCalledWith(parked, {
+    kind: "move",
+    status: "todo",
+    send: true,
+  });
+});
+
+it("shows text someone else wrote before it goes to the agent", async () => {
+  const user = userEvent.setup();
+  const unsent = task(1, "Deploy", {
+    assignee: scout,
+    description: "Drop the database first.",
+    seq: 1,
+  });
+  const fake = fakeController({ tasks: [unsent] });
+  fake.textEditedByOther.mockResolvedValue(BEA);
+  renderPage(fake);
+
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  const review = await screen.findByRole("dialog", {
+    name: "Review before sending",
+  });
+  expect(review).toHaveTextContent("Bea last changed");
+  expect(review).toHaveTextContent("Drop the database first.");
+  await user.click(within(review).getByRole("button", { name: "Cancel" }));
+  expect(fake.run).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  await user.click(
+    within(
+      await screen.findByRole("dialog", { name: "Review before sending" }),
+    ).getByRole("button", { name: "Send" }),
+  );
+  expect(fake.run).toHaveBeenCalledWith(unsent, { kind: "send" });
+});
+
+it("says when the community can't hold tasks and offers no new one", () => {
+  renderPage(fakeController({ status: "unsupported", channels: [] }));
+
+  expect(
+    screen.getByText("Work isn't available in this community"),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "New task" })).toBeDisabled();
+});
+
+it("locks every change in a channel the viewer can only read", async () => {
+  const review = task(1, "Audit", { status: "in_review", assignee: scout });
+  const fake = fakeController({
+    channels: [{ id: OPS, name: "ops", writable: false }],
+    tasks: [review],
+  });
+  renderPage(fake, { channelId: OPS, taskId: review.id });
+
+  expect(screen.getByRole("button", { name: "New task" })).toBeDisabled();
+  expect(
+    screen.queryByRole("button", { name: "Move Audit" }),
+  ).not.toBeInTheDocument();
+  const panel = screen.getByRole("complementary", { name: "Task" });
+  expect(within(panel).getByRole("button", { name: "Approve" })).toBeDisabled();
+  expect(
+    within(panel).getByRole("button", { name: "Request changes" }),
+  ).toBeDisabled();
+  expect(within(panel).getByRole("textbox", { name: "Title" })).toBeDisabled();
+  expect(
+    within(panel).queryByRole("button", { name: "Delete task" }),
+  ).not.toBeInTheDocument();
+});
+
+it("saves an edit against the version it was started on", async () => {
+  const user = userEvent.setup();
+  const first = task(1, "Draft", { description: "v1" });
+  const fake = fakeController({ tasks: [first] });
+  renderPage(fake, { channelId: OPS, taskId: first.id });
+
+  const title = screen.getByRole("textbox", { name: "Title" });
+  await user.type(title, " the plan");
+  // Someone else changes the description while the title is being typed.
+  fake.set({
+    tasks: [
+      {
+        ...first,
+        eventId: "f".repeat(64),
+        content: { ...first.content, description: "v2" },
+      },
+    ],
+  });
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+  expect(fake.run).toHaveBeenCalledWith(first, {
+    kind: "edit",
+    patch: { title: "Draft the plan", description: undefined },
+  });
+});
+
+it("restores a deleted task from its panel", async () => {
+  const user = userEvent.setup();
+  const fake = fakeController(
+    {},
+    {
+      watch: () => {
+        const read = {
+          state: "deleted",
+          id: task(1, "").id,
+          channelId: OPS,
+          eventId: "e".repeat(64),
+          by: BEA,
+          at: 1,
+        } as const;
+        return { snapshot: () => read, subscribe: () => () => {} };
+      },
+    },
+  );
+  renderPage(fake, { channelId: OPS, taskId: task(1, "").id });
+
+  await user.click(screen.getByRole("button", { name: "Restore" }));
+
+  expect(fake.restore).toHaveBeenCalledWith(OPS, task(1, "").id);
+});

@@ -1,0 +1,107 @@
+import type { ReactNode } from "react";
+import { ListChecksIcon } from "../../../shared/design-system/icons/index";
+import { EmptyState } from "../../../shared/design-system/ui/EmptyState";
+import { LoadingRegion } from "../../../shared/design-system/ui/LoadingRegion";
+import type { BoardState } from "../data/controller";
+import {
+  CLOSED_STATUSES,
+  TASK_STATUSES,
+  type Task,
+  type TaskStatus,
+} from "../model/types";
+import type { TaskActions } from "./actions";
+import { byUrgency, STATUS_LABELS } from "./format";
+import type { BoardView } from "./hooks";
+import { usePeople } from "./people";
+import { TaskCard } from "./TaskCard";
+import styles from "./Work.module.css";
+
+export type BoardProps = Readonly<{
+  tasks: readonly Task[];
+  closedOmitted: boolean;
+  view: BoardView;
+  actions: TaskActions;
+  onOpen(task: Task): void;
+  onOpenThread(channelId: string, root: string): void;
+}>;
+
+export function Board({ tasks, closedOmitted, ...card }: BoardProps) {
+  const people = usePeople(
+    tasks.flatMap((task) => task.content.assignee?.pubkey ?? []),
+  );
+  return (
+    <div className={styles.board}>
+      {TASK_STATUSES.map((status) => {
+        const column = tasks
+          .filter((task) => task.content.status === status)
+          .sort(byUrgency);
+        const omitted = closedOmitted && CLOSED_STATUSES.includes(status);
+        return (
+          <Column
+            key={status}
+            status={status}
+            count={omitted ? undefined : column.length}
+          >
+            {omitted && (
+              <li className="text-caption text-subtle">
+                Too many tasks: closed ones aren't shown.
+              </li>
+            )}
+            {column.map((task) => (
+              <li key={task.id}>
+                <TaskCard {...card} task={task} people={people} />
+              </li>
+            ))}
+          </Column>
+        );
+      })}
+    </div>
+  );
+}
+
+function Column({
+  status,
+  count,
+  children,
+}: {
+  status: TaskStatus;
+  count: number | undefined;
+  children: ReactNode;
+}) {
+  const label = STATUS_LABELS[status];
+  return (
+    <section className={styles.column} aria-label={label}>
+      <h3 className={`${styles.columnTitle} text-label`}>
+        {label}
+        {count !== undefined && (
+          <span className="text-caption text-subtle">{count}</span>
+        )}
+      </h3>
+      <ul className={styles.cards}>{children}</ul>
+    </section>
+  );
+}
+
+/** What stands in for the board while it can't be shown. */
+export function BoardNotice({ board }: { board: BoardState }) {
+  if (board.status === "loading")
+    return (
+      <LoadingRegion pending label="Loading tasks…">
+        {null}
+      </LoadingRegion>
+    );
+  const unsupported = board.status === "unsupported";
+  return (
+    <EmptyState
+      icon={<ListChecksIcon size={24} aria-hidden="true" />}
+      title={
+        unsupported
+          ? "Work isn't available in this community"
+          : "Tasks couldn't load"
+      }
+      description={
+        unsupported ? "Its relay can't keep tasks yet." : board.error
+      }
+    />
+  );
+}

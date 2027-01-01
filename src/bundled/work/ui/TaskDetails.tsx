@@ -1,0 +1,104 @@
+import { Button } from "../../../shared/design-system/ui/Button";
+import type {
+  ChannelOption,
+  BoardState,
+  WorkController,
+} from "../data/controller";
+import type { Task } from "../model/types";
+import type { TaskActions } from "./actions";
+import { CommentBox } from "./CommentBox";
+import { useAssignees, useNow } from "./hooks";
+import { usePeople } from "./people";
+import { TaskButtons } from "./TaskButtons";
+import { TaskFields } from "./TaskFields";
+import { TaskHistory } from "./TaskHistory";
+import { TaskText } from "./TaskText";
+import { TaskWarnings } from "./TaskWarnings";
+
+export type DetailsProps = Readonly<{
+  controller: WorkController;
+  board: BoardState;
+  task: Task;
+  viewer: string;
+  actions: TaskActions;
+  onOpenThread(channelId: string, root: string): void;
+}>;
+
+/** Why this viewer can't change the task, if they can't. */
+function lockedBecause(
+  task: Task,
+  board: BoardState,
+  channel: ChannelOption | undefined,
+): string | undefined {
+  if (task.readOnly)
+    return "This task was written in a newer or unreadable format, so it's read only.";
+  return board.status === "ready" && !channel?.writable
+    ? "You can only read this channel."
+    : undefined;
+}
+
+export function TaskDetails(props: DetailsProps) {
+  const { controller, board, task, viewer, actions } = props;
+  const assignees = useAssignees(controller, task.channelId, board.channels);
+  const now = useNow();
+  const { assignee } = task.content;
+  const people = usePeople(assignee ? [assignee.pubkey] : []);
+  const channel = board.channels.find((item) => item.id === task.channelId);
+  const editable = !!channel?.writable && !task.readOnly;
+  const locked = !editable || actions.busy(task.id);
+  const absent =
+    !!assignee &&
+    !!assignees.list &&
+    !assignees.list.some((item) => item.pubkey === assignee.pubkey);
+  const agentName = assignee ? people.name(assignee.pubkey) : "";
+  const reason = lockedBecause(task, board, channel);
+  return (
+    <>
+      {reason && <p className="text-caption text-subtle">{reason}</p>}
+      <TaskText task={task} locked={locked} actions={actions} />
+      <TaskWarnings
+        task={task}
+        now={now}
+        activity={board.activity.get(task.id)}
+        absent={absent}
+        locked={locked}
+        agentName={agentName}
+        actions={actions}
+        onOpenThread={props.onOpenThread}
+      />
+      <TaskButtons
+        task={task}
+        viewer={viewer}
+        locked={locked}
+        absent={absent}
+        actions={actions}
+      />
+      <TaskFields
+        task={task}
+        assignees={assignees}
+        viewer={viewer}
+        locked={locked}
+        actions={actions}
+      />
+      {assignee?.agent && editable && !absent && (
+        <CommentBox
+          label={`Reply to ${agentName}`}
+          submit="Reply"
+          disabled={locked}
+          onSubmit={(text) => actions.reply(task, text)}
+        />
+      )}
+      <TaskHistory controller={controller} task={task} />
+      {editable && (
+        <Button
+          size="sm"
+          variant="destructive"
+          disabled={locked}
+          onClick={() => void actions.remove(task)}
+        >
+          Delete task
+        </Button>
+      )}
+    </>
+  );
+}
