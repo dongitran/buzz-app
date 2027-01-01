@@ -1,0 +1,154 @@
+{
+  "web": {
+    "places": {
+      "places": [
+        {
+          "relay": "https://relay.example.org",
+          "channel": "6f70656e-0000-4000-8000-0000000000aa",
+          "agent": {
+            "pubkey": "1111111111111111111111111111111111111111111111111111111111111111",
+            "name": "Bee"
+          }
+        }
+      ],
+      "minutes_left": 60
+    },
+    "places_without_quota": {
+      "places": [
+        {
+          "relay": "https://relay.example.org",
+          "channel": "6f70656e-0000-4000-8000-0000000000aa",
+          "agent": {
+            "pubkey": "1111111111111111111111111111111111111111111111111111111111111111",
+            "name": "Bee"
+          },
+          "rests_until": 1798799400
+        }
+      ],
+      "minutes_left": 60
+    },
+    "places_of_a_stranger": {
+      "places": [],
+      "minutes_left": 0
+    },
+    "join_request": {
+      "relay": "https://relay.example.org",
+      "channel": "6f70656e-0000-4000-8000-0000000000aa"
+    },
+    "join": {
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "room": "call:6f70656e-0000-4000-8000-0000000000aa:0a1b2c3d-0000-4000-8000-00000000ca11",
+      "identity": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:0123456789abcdef0123456789abcdef",
+      "started": 1798790400,
+      "url": "wss://live.example.org",
+      "token": "header.payload.signature",
+      "deadline": 1798790520,
+      "agent": {
+        "pubkey": "1111111111111111111111111111111111111111111111111111111111111111",
+        "name": "Bee"
+      },
+      "minutes_left": 60
+    },
+    "error": {
+      "error": "not_allowed"
+    }
+  },
+  "room": [
+    {
+      "type": "card",
+      "message": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "type": "activity",
+      "text": "Đang tìm trên web"
+    },
+    {
+      "type": "activity",
+      "text": null
+    },
+    {
+      "type": "board",
+      "rev": 1,
+      "message": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "kind": "mermaid",
+      "title": "Luồng đăng nhập",
+      "shown": true
+    },
+    {
+      "type": "pointer",
+      "rev": 1,
+      "target": "A",
+      "seen": ["A"]
+    },
+    {
+      "type": "pointer",
+      "rev": 1,
+      "target": "B",
+      "seen": ["A", "B"]
+    },
+    {
+      "type": "pointer",
+      "rev": 1,
+      "target": null,
+      "seen": null
+    },
+    {
+      "type": "trouble",
+      "part": "mind",
+      "over": false,
+      "until": 1798799400
+    },
+    {
+      "type": "trouble",
+      "part": "mind",
+      "over": true
+    },
+    {
+      "type": "ending",
+      "in": 300,
+      "why": "day"
+    },
+    {
+      "type": "ending",
+      "in": null,
+      "why": "quiet"
+    },
+    {
+      "type": "ending",
+      "in": 0,
+      "why": "stopped"
+    },
+    {
+      "type": "out",
+      "why": "elsewhere"
+    },
+    {
+      "type": "hears",
+      "who": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "type": "hears",
+      "who": null
+    },
+    {
+      "type": "mode",
+      "talk": "hold"
+    },
+    {
+      "type": "mode",
+      "talk": "open"
+    }
+  ],
+  "shown": [
+    {
+      "rev": 1,
+      "ok": true,
+      "places": ["A", "B", "C", "D"]
+    },
+    {
+      "rev": 1,
+      "ok": false,
+      "error": "Parse error on line 2"
+    }
+  ]
+}

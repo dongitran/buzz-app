@@ -981,6 +981,21 @@ ends them. Starting a huddle in a Goose agent's DM adds it only while the switch
 is on. Typed messages in the same conversation wait until Goose leaves voice.
 Each spoken line posts to the transcript after a second of quiet.
 
+## Calls with an agent
+
+Calls need the web app, and a server that offers them. In a channel where you
+may call an agent, the header has a **Call** button with the agent's name. It
+opens the call's window and joins; allow the microphone when the browser asks.
+The window shows what the agent is doing, who is in the call and captions of
+what is said, and what the agent puts on the board.
+
+**Mute** turns your microphone off. **Interrupt** stops the current answer.
+**Silence** stops all of the agent's sound until you let it speak again;
+answers continue as captions. **Leave** ends your part of the call. Closing the
+window or opening another channel does not: the controls stay next to the
+search field. A call is in one tab or device at a time. The **Agent calls**
+plugin in Settings turns the feature off.
+
 ## Workflows
 
 Workflows are a plugin, off by default. A workflow belongs to a channel and

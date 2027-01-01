@@ -1,0 +1,85 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-4);
+  color: var(--text-standard);
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+/* The gaps of the window space its lines. Only its own: the board has text of
+ * its own. */
+.header h2,
+.header p,
+.captions p,
+.panel > p,
+.panel > [aria-live] > p {
+  margin: 0;
+}
+.title {
+  min-width: 0;
+  flex: 1;
+}
+.people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.face {
+  display: inline-flex;
+  border-radius: var(--radius-pill);
+}
+.face[data-speaking] {
+  outline: 2px solid var(--status-online);
+  outline-offset: 2px;
+}
+.captions {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 8rem;
+  overflow-y: auto;
+}
+.board {
+  flex: 2 1 0;
+  min-height: 0;
+  overflow: auto;
+}
+.board:empty {
+  display: none;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.capsule {
+  --interaction-hover: var(--bg-chrome-selected);
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--space-8);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--text-standard);
+}
