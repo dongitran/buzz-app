@@ -104,6 +104,20 @@ export function nudgeMessage(agentName: string): string {
   return `@${agentName} please read my answer above and continue.`;
 }
 
+/** What a person did to close a task or take it up again. */
+export type Moved = "done" | "canceled" | "reopened";
+
+const MOVED = {
+  done: "✅ Done",
+  canceled: "🚫 Canceled",
+  reopened: "🔁 Reopened",
+} as const satisfies Readonly<Record<Moved, string>>;
+
+/** Left in the thread, without a mention, when a person moves a task so. */
+export function movedNote(moved: Moved, title: string): string {
+  return `${MOVED[moved]}: **${title}**`;
+}
+
 /** Left in the thread, without a mention, when a task is approved. */
 export function approvedNote(title: string): string {
   return `✅ Approved: **${title}**`;

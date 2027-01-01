@@ -198,15 +198,27 @@ describe("moving", () => {
     written(head, { kind: "move", status, send });
 
   it.each([
-    ["done", { completedAt: NOW }],
-    ["in_review", { finishedAt: NOW }],
-    ["blocked", { blockedBy: "person" }],
-    ["canceled", {}],
-    ["backlog", {}],
-  ] as const)("moves a waiting agent task to %s", (status, times) => {
+    ["done", { completedAt: NOW }, "done"],
+    ["in_review", { finishedAt: NOW }, undefined],
+    ["blocked", { blockedBy: "person" }, undefined],
+    ["canceled", {}, "canceled"],
+    ["backlog", {}, undefined],
+  ] as const)("moves a waiting agent task to %s", (status, times, moved) => {
     const result = move(sent("todo"), status);
     expect(result.content).toMatchObject({ status, seq: 4, ...times });
-    expect(result.effects).toEqual({ cancel: SCOUT });
+    expect(result.effects).toEqual({ cancel: SCOUT, moved });
+  });
+
+  it("notes a task that is closed or reopened, and no other move", () => {
+    const noted = (from: TaskStatus, to: TaskStatus, send = false) =>
+      move(sent(from), to, send).effects.moved;
+    expect(noted("in_review", "done")).toBe("done");
+    expect(noted("done", "canceled")).toBe("canceled");
+    expect(noted("done", "backlog")).toBe("reopened");
+    expect(noted("canceled", "todo")).toBe("reopened");
+    // The request that goes out says it in the thread already.
+    expect(noted("done", "todo", true)).toBeUndefined();
+    expect(noted("todo", "in_progress")).toBeUndefined();
   });
 
   it("only changes the column, keeping an answered turn valid", () => {

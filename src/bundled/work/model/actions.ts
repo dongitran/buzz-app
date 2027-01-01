@@ -1,10 +1,11 @@
 import { requestHash } from "./attention";
 import { changedSince, mergeEdit } from "./merge";
-import type { Opening } from "./message";
+import type { Moved, Opening } from "./message";
 import { DUE_DAY } from "./parse";
 import { sendOnAssign, taskButtons } from "./rules";
 import {
   type Assignee,
+  CLOSED_STATUSES,
   COMMENT_MAX_CHARS,
   DESCRIPTION_MAX_CHARS,
   type Dispatch,
@@ -35,6 +36,8 @@ export type Effects = Readonly<{
     | undefined;
   /** Leave the approval note in the thread. */
   approved?: boolean | undefined;
+  /** Note in the thread that the task was closed or reopened. */
+  moved?: Moved | undefined;
   /** Note in the thread of the message a task was made from. */
   created?: boolean | undefined;
 }>;
@@ -244,6 +247,12 @@ function assign(
     : handToPerson(head, plain(next), actor);
 }
 
+/** What the thread hears about a move; other moves leave no note. */
+function movedAs(from: TaskStatus, to: TaskStatus): Moved | undefined {
+  if (to === "done" || to === "canceled") return to;
+  return CLOSED_STATUSES.includes(from) ? "reopened" : undefined;
+}
+
 /** To "todo" or "in_progress": the only moves that can ask the agent. */
 function resume(
   head: Task,
@@ -257,7 +266,9 @@ function resume(
   // A request for work that had ended must not stay open.
   const ended =
     status === "in_review" || status === "done" || status === "canceled";
-  return write(head, step(head, actor, target, ended));
+  return write(head, step(head, actor, target, ended), {
+    moved: movedAs(status, target),
+  });
 }
 
 function move(
@@ -271,6 +282,7 @@ function move(
     return resume(head, target, sendNow, actor);
   return write(head, step(head, actor, target, true), {
     cancel: stopped(head),
+    moved: movedAs(head.content.status, target),
   });
 }
 

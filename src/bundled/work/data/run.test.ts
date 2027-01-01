@@ -5,7 +5,7 @@ import { requestHash } from "../model/attention";
 import { derivedTaskId } from "../model/ids";
 import { requestMessage } from "../model/message";
 import { createRevision } from "../model/revision";
-import type { ActionResult, NewTask, Task } from "../model/types";
+import type { ActionResult, NewTask, Task, TaskStatus } from "../model/types";
 import { workController } from "./create";
 import { workFixture, type WorkFixture } from "./testing";
 
@@ -362,6 +362,41 @@ describe("acting on a task", () => {
     const me = { pubkey: f.viewer.pubkey, agent: false };
     ok(await work.run(given, { kind: "assign", assignee: me, send: false }));
     expect(f.relay.messages).toHaveLength(count);
+  });
+
+  it("notes a closed or reopened task in its thread, mentioning nobody", async () => {
+    const { f, work, draft } = await setup();
+    let task = ok(await work.create(draft));
+    const move = async (status: TaskStatus) => {
+      const before = f.relay.published.length;
+      task = ok(await work.run(task, { kind: "move", status, send: false }));
+      return f.relay.published.slice(before).filter((item) => item.kind === 9);
+    };
+    const [cancel, done] = await move("done");
+    expect(cancel?.content).toBe("!cancel");
+    expect(done?.content).toContain("Done");
+    expect(done && tagsOf(done, "p")).toEqual([]);
+    expect(done && tagsOf(done, "e")).toEqual([task.root]);
+    const [reopened] = await move("backlog");
+    expect(reopened?.content).toContain("Reopened");
+    expect(reopened && tagsOf(reopened, "p")).toEqual([]);
+    expect(await move("in_progress")).toEqual([]);
+    expect((await move("canceled")).map((item) => item.content)).toEqual([
+      "!cancel",
+      expect.stringContaining("Canceled"),
+    ]);
+  });
+
+  it("notes nothing without a thread, and an approval once", async () => {
+    const { f, work, draft } = await setup();
+    const lone = ok(await work.create({ ...draft, assignee: undefined }));
+    ok(await work.run(lone, { kind: "move", status: "done", send: false }));
+    expect(f.relay.messages).toEqual([]);
+    const task = ok(await work.create(draft));
+    const review = f.write(f.scout, task.id, { status: "in_review" });
+    const before = f.relay.messages.length;
+    ok(await work.run(review, { kind: "approve" }));
+    expect(f.relay.messages.slice(before)).toHaveLength(1);
   });
 
   it("names who else wrote the text before it is sent", async () => {

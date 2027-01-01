@@ -8,6 +8,7 @@ import {
   CANCEL_MESSAGE,
   changesMessage,
   createdNote,
+  movedNote,
   type Opening,
   requestMessage,
 } from "../model/message";
@@ -259,6 +260,13 @@ async function tellPerson(
   return note(session, task, text, mentions);
 }
 
+/** The note that only a task with a thread gets, mentioning nobody. */
+function threadNote(task: Task, effects: Effects): string | undefined {
+  if (!task.root) return undefined;
+  if (effects.approved) return approvedNote(task.title);
+  return effects.moved && movedNote(effects.moved, task.title);
+}
+
 function announce(
   session: RelaySession,
   task: Task,
@@ -268,9 +276,8 @@ function announce(
   if (effects.request && agent)
     return requestAgent(session, task, agent, effects.request);
   if (effects.tell) return tellPerson(session, task, effects.tell);
-  // Without a thread, an approval posts nothing.
-  if (effects.approved && task.root)
-    return note(session, task, approvedNote(task.title));
+  const noted = threadNote(task, effects);
+  if (noted) return note(session, task, noted);
   if (effects.created)
     return note(
       session,

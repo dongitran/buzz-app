@@ -93,7 +93,9 @@ export type ThreadTask = Readonly<{
  *   dispatch; else "takeover" for assign; else "changed" when the hash
  *   differs; else "again".
  * - A note goes to `root`. Without one, a mention goes to the top level and
- *   becomes the root, and approve posts nothing.
+ *   becomes the root, and the approval and move notes post nothing.
+ * - A person who closes or reopens a task leaves such a note, except where a
+ *   request goes out, which shows in the thread by itself.
  * - A reply the relay refuses because the root was deleted ("reply parent not
  *   found") goes to the top level, and that message becomes the root.
  * - "!cancel" replies to `dispatch.message` in the thread of `root`.
