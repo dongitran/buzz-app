@@ -1,6 +1,7 @@
 import {
   type ActionEvent,
   BuiltinActionType,
+  createParser,
   type ParseResult,
   Renderer,
 } from "@openuidev/react-lang";
@@ -37,6 +38,20 @@ function missingParts(result: ParseResult): string[] {
     ...unresolved.map((name) => `“${name}” is used and never defined`),
     ...(incomplete ? ["The block ends before it is complete"] : []),
   ];
+}
+
+/** Reads a source without drawing it: the card that it describes, and what is
+ * wrong with it in the words that a drawn card uses. */
+export function checkSource(code: string): {
+  root: unknown;
+  problems: string[];
+} {
+  const result = createParser(library.toJSONSchema(), "Stack").parse(
+    code.replaceAll("@\u2060", "@"),
+  );
+  const problems = missingParts(result);
+  if (!result.root) problems.push("The block has nothing to draw");
+  return { root: result.root, problems: [...new Set(problems)] };
 }
 
 /** OpenUI names "Inter" in each of its text styles; the app's copy of that font

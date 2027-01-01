@@ -38,8 +38,8 @@ export function createWebRelay(origin, member) {
   const self = getPublicKey(secret);
   const viewer = getPublicKey(member);
   const channel = "6f70656e-0000-4000-8000-0000000000aa";
-  const sign = (kind, tags, content = "", key = secret) =>
-    finalizeEvent({ kind, tags, content, created_at: now() }, key);
+  const sign = (kind, tags, content = "", key = secret, at = now()) =>
+    finalizeEvent({ kind, tags, content, created_at: at }, key);
   const events = [
     sign(39000, [["d", channel], ["name", "general"], ["public"], ["open"]]),
     sign(39002, [
@@ -127,8 +127,47 @@ export function createWebRelay(origin, member) {
     return undefined;
   }
 
+  /** An agent of this test that writes messages with `message-data`, and edits
+   * them, as a service that holds calls does. */
+  function agent(name) {
+    const key = generateSecretKey();
+    const pubkey = getPublicKey(key);
+    accept(sign(0, [], JSON.stringify({ name }), key));
+    // Each change is a second after the one before: of two edits in one second
+    // the app keeps either.
+    let last = 0;
+    const write = (kind, tags, schema, payload, content) => {
+      last = Math.max(now(), last + 1);
+      const data = { schema, version: "1", payload };
+      const event = sign(
+        kind,
+        [["h", channel], ...tags, ["message-data", JSON.stringify(data)]],
+        content,
+        key,
+        last,
+      );
+      accept(event);
+      return event.id;
+    };
+    return {
+      pubkey,
+      /** A new message; `root` makes it a reply in that message's thread. */
+      post: (schema, payload, content, root) =>
+        write(
+          9,
+          root ? [["e", root, "", "reply"]] : [],
+          schema,
+          payload,
+          content,
+        ),
+      edit: (message, schema, payload, content) =>
+        write(40003, [["e", message]], schema, payload, content),
+    };
+  }
+
   return {
     channel,
+    agent,
     /** Every request and socket address the page asked this relay for. */
     requested,
     messages: () => events.filter((event) => event.kind === 9),
