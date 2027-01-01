@@ -370,9 +370,13 @@ describe("what an action was decided on", () => {
       { kind: "assign", assignee: person, send: true },
       ["assignee", "title", "description"],
     ],
-    move: [
+    "move without sending": [
       { kind: "move", status: "canceled", send: false },
       ["status", "assignee"],
+    ],
+    "move and send": [
+      { kind: "move", status: "todo", send: true },
+      ["status", "assignee", "title", "description"],
     ],
     approve: [{ kind: "approve" }, ["status", "seq"]],
     delete: [{ kind: "delete" }, []],

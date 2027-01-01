@@ -48,12 +48,13 @@ export function changedSince(
   action: TaskAction,
 ): boolean {
   if (differs(base, head, DEPENDS_ON[action.kind])) return true;
-  // Sending work along also relies on the text sent and on how it would start.
+  if (action.kind !== "assign" && action.kind !== "move") return false;
+  if (!action.send) return false;
+  // Sending work along also relies on the text sent, and for a new assignee on
+  // how it would start.
   return (
-    action.kind === "assign" &&
-    action.send &&
-    (differs(base, head, ["title", "description"]) ||
-      onAssign(base) !== onAssign(head))
+    differs(base, head, ["title", "description"]) ||
+    (action.kind === "assign" && onAssign(base) !== onAssign(head))
   );
 }
 

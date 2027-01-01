@@ -135,6 +135,20 @@ describe("the board", () => {
     await vi.waitFor(() => expect(h.titles()).toEqual(["There"]));
   });
 
+  it("stays ready while a joined channel's view loads", async () => {
+    const h = await setup();
+    await h.add("Here");
+    const seen: string[] = [];
+    stops.push(h.work.subscribe(() => seen.push(h.work.snapshot().status)));
+    await h.ready();
+    seen.length = 0;
+    const later = h.f.relay.addChannel("later", h.members);
+    h.f.announceChannels();
+    await h.add("There", later);
+    await vi.waitFor(() => expect(h.titles()).toEqual(["Here", "There"]));
+    expect(seen).not.toContain("loading");
+  });
+
   it("says so when the session has no room for another view", async () => {
     const h = await setup();
     // Other features share the session's 32 views.

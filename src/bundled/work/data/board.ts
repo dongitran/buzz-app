@@ -67,6 +67,8 @@ export class BoardViews {
   private shown: readonly ChannelSummary[] = [];
   private options: BoardState["channels"] = [];
   private failure: string | undefined;
+  /** Once true, a view that loads again doesn't hide what is shown. */
+  private loaded = false;
   private unsubscribe: (() => void) | undefined;
 
   constructor(session: RelaySession, changed: () => void) {
@@ -90,6 +92,7 @@ export class BoardViews {
     this.capped.clear();
     this.channels = [];
     this.failure = undefined;
+    this.loaded = false;
   }
 
   read(): Omit<BoardState, "activity"> {
@@ -147,7 +150,8 @@ export class BoardViews {
     const states = this.snapshots().map((view) => view.status);
     if (states.includes("unsupported")) return "unsupported";
     if (error) return "error";
-    return this.listed() && !states.includes("loading") ? "ready" : "loading";
+    if (this.listed() && !states.includes("loading")) this.loaded = true;
+    return this.loaded ? "ready" : "loading";
   }
 
   /** Before any channel is known to be a stream, one may still turn out so. */
