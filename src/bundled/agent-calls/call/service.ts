@@ -14,7 +14,15 @@ import {
   type RoomListener,
   type Speaker,
 } from "./live";
-import { agentIn, IDLE, upsert, type CallState, type Where } from "./state";
+import {
+  agentIn,
+  IDLE,
+  isHere,
+  isOn,
+  upsert,
+  type CallState,
+  type Where,
+} from "./state";
 import { endingReason, microphoneWords, refusalWords } from "./words";
 
 /** From then on, say what the call is waiting for. */
@@ -68,13 +76,7 @@ export class Calls {
   /** Call this inside the click: the browser then lets the call be heard. A
    * second press while the same call starts or goes on changes nothing. */
   join(where: Where): void {
-    const { phase, where: current } = this.state;
-    const going = phase === "joining" || phase === "live";
-    if (
-      going &&
-      current?.channelId === where.channelId &&
-      current.relay === where.relay
-    )
+    if (isOn(this.state) && isHere(this.state, where.relay, where.channelId))
       return;
     this.release();
     const attempt = this.attempt;
@@ -219,9 +221,7 @@ export class Calls {
   }
 
   leave(): void {
-    const { phase } = this.state;
-    if (phase === "joining" || phase === "live")
-      this.finish("over", "You left the call.", true);
+    if (isOn(this.state)) this.finish("over", "You left the call.");
   }
 
   /** A call belongs to the account that started it. */
@@ -232,14 +232,10 @@ export class Calls {
     this.set(IDLE);
   }
 
-  private finish(
-    phase: "over" | "failed",
-    message: string,
-    left = false,
-  ): void {
+  private finish(phase: "over" | "failed", message: string): void {
     const { where, captions } = this.state;
     this.release();
-    this.set({ ...IDLE, phase, where, message, left, captions });
+    this.set({ ...IDLE, phase, where, message, captions });
   }
 
   private release(): void {

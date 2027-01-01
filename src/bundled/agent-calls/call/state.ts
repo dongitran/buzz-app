@@ -17,8 +17,6 @@ export type CallState = Readonly<{
   where: Where | undefined;
   /** Why the call is over or did not start, in words. */
   message: string | undefined;
-  /** The person pressed `Leave`: focus goes back to the button. */
-  left: boolean;
   /** What joining waits for, and whether that takes longer than a moment. */
   step: "microphone" | "service" | undefined;
   slow: boolean;
@@ -43,7 +41,6 @@ export const IDLE: CallState = {
   phase: "idle",
   where: undefined,
   message: undefined,
-  left: false,
   step: undefined,
   slow: false,
   ticket: undefined,
@@ -90,7 +87,7 @@ export const isHere = (
 ): boolean =>
   state.where?.relay === relay && state.where?.channelId === channelId;
 
-/** The one line that says what the agent does. */
+/** The one line that says what the agent does, while a call is on. */
 export function statusOf(state: CallState): string {
   const name = state.where?.agent.name ?? "The agent";
   if (state.phase === "joining") return "Connecting…";

@@ -1,14 +1,64 @@
 /** The button in the channel, the window of the call and its controls. */
 import type { Context } from "@deepseek-ai/cordis";
-import { parseCallTarget } from "../../../features/agent-calls/contracts";
+import {
+  callTarget,
+  parseCallTarget,
+} from "../../../features/agent-calls/contracts";
 import { webHost } from "../../../shared/host";
 import { CallButton } from "./CallButton";
+import { CallCapsule } from "./CallCapsule";
 import { CallPanel } from "./CallPanel";
 import { createFocusBack } from "./focus";
 import { askTicket } from "./host";
 import { liveKit } from "./live";
-import { createPlaces } from "./places";
+import { createPlaces, type PlaceBook } from "./places";
 import { Calls } from "./service";
+import type { Where } from "./state";
+
+/** The one call of the page follows the account that is signed in, and ends
+ * with the plugin. */
+function follow(ctx: Context, calls: Calls, places: PlaceBook): void {
+  ctx.effect(() => {
+    const signedIn = () => {
+      const { viewer } = ctx.relay.snapshot();
+      // No viewer is a community that is still connecting, not a sign-out:
+      // signing out reloads the page.
+      if (viewer) places.signedIn(viewer);
+      calls.accountIs(viewer);
+    };
+    signedIn();
+    const stop = ctx.relay.subscribe(signedIn);
+    return () => {
+      stop();
+      calls.leave();
+      places.forget();
+    };
+  });
+}
+
+/** Goes to the channel of the call and opens its window there. */
+function showWith(ctx: Context): (where: Where) => void {
+  let show: (where: Where) => void = () => {};
+  ctx.inject(["navigation"], (scope) => {
+    show = ({ viewer, relay, channelId }) => {
+      void scope.navigation
+        .open({
+          version: 1,
+          kind: "conversation",
+          scope: { viewer, communityOrigin: relay },
+          channelId,
+        })
+        .then((result) => {
+          if (result.status === "opened")
+            ctx.panels.requestOpen({
+              target: callTarget(channelId),
+              channelId,
+            });
+        });
+    };
+  });
+  return (where) => show(where);
+}
 
 export function registerCall(ctx: Context): void {
   // Only the web build's host answers what a call asks it.
@@ -16,22 +66,8 @@ export function registerCall(ctx: Context): void {
   const calls = new Calls(liveKit, askTicket);
   const places = createPlaces();
   const focusBack = createFocusBack();
-  ctx.effect(() => {
-    const follow = () => {
-      const { viewer } = ctx.relay.snapshot();
-      // No viewer is a community that is still connecting, not a sign-out:
-      // signing out reloads the page.
-      if (viewer) places.signedIn(viewer);
-      calls.accountIs(viewer);
-    };
-    follow();
-    const stop = ctx.relay.subscribe(follow);
-    return () => {
-      stop();
-      calls.leave();
-      places.forget();
-    };
-  });
+  follow(ctx, calls, places);
+  const show = showWith(ctx);
   ctx.panels.register({
     id: "call",
     title: "Call",
@@ -48,6 +84,16 @@ export function registerCall(ctx: Context): void {
         focusBack={focusBack}
       />
     ),
-    component: () => <CallPanel calls={calls} />,
+    toolbar: () => (
+      <CallCapsule calls={calls} focusBack={focusBack} show={show} />
+    ),
+    component: (props) => (
+      <CallPanel
+        {...props}
+        calls={calls}
+        relay={ctx.relay}
+        focusBack={focusBack}
+      />
+    ),
   });
 }
