@@ -97,6 +97,11 @@ export function changesMessage(
   return `@${input.name} changes requested: ${input.comment.trim()}\n${taskLines(input)}`;
 }
 
+/** Asks the agent to read an answer that did not mention it. */
+export function nudgeMessage(agentName: string): string {
+  return `@${agentName} please read my answer above and continue.`;
+}
+
 /** Left in the thread, without a mention, when a task is approved. */
 export function approvedNote(title: string): string {
   return `✅ Approved: **${title}**`;

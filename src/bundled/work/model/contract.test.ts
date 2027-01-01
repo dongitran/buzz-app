@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { requestHash } from "./attention";
 import contract from "./fixtures/contract.json";
 import { derivedTaskId } from "./ids";
-import { parseWorkLink } from "./link";
+import { parseWorkLink, workRoute } from "./link";
 import { requestMessage, type RequestInput } from "./message";
+import { sendOnAssign, taskButtons } from "./rules";
+import type { Task, TaskContent } from "./types";
 
 /**
  * The agent's tools read the same fixture: these are the wire formats both
@@ -35,5 +37,55 @@ describe("Work wire formats", () => {
       channelId: contract.channelId,
       taskId: contract.taskId,
     });
+  });
+});
+
+const task = (content: Partial<TaskContent>): Task => ({
+  id: contract.taskId,
+  channelId: contract.channelId,
+  eventId: contract.head.id,
+  title: "Check the nightly backup",
+  updatedBy: contract.requester,
+  content: {
+    v: 1,
+    description: "",
+    status: "todo",
+    priority: "none",
+    seq: 1,
+    createdBy: contract.requester,
+    createdAt: 0,
+    updatedAt: 0,
+    ...content,
+  },
+  extraContent: {},
+  extraTags: [],
+  readOnly: false,
+});
+
+describe("Work rules", () => {
+  it("offers Send for a task an agent was stopped on", () => {
+    const parked = task({
+      status: "backlog",
+      assignee: { pubkey: contract.agent.pubkey, agent: true },
+    });
+    expect(taskButtons(parked)).toContain("send");
+  });
+
+  it("asks before sending work that ended or a person blocked", () => {
+    expect(sendOnAssign("done")).toBe("ask");
+    expect(sendOnAssign("blocked", "person")).toBe("ask");
+    expect(sendOnAssign("blocked", "agent")).toBe("send");
+    expect(sendOnAssign("backlog")).toBe("never");
+  });
+
+  it("accepts only the Work page's own route params", () => {
+    const { channelId, taskId } = contract;
+    expect(workRoute({ channel: channelId, task: taskId })).toEqual({
+      channelId,
+      taskId,
+    });
+    expect(workRoute()).toEqual({});
+    for (const params of [{ channel: "x" }, { other: channelId }, [taskId]])
+      expect(workRoute(params)).toBeUndefined();
   });
 });

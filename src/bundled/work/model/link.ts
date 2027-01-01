@@ -18,14 +18,17 @@ export function workLink({ channelId, taskId }: WorkLink): string {
   return `buzz://plugin?${query.toString()}`;
 }
 
+const isId = (value: unknown): value is string | undefined =>
+  value === undefined || (typeof value === "string" && UUID.test(value));
+
 /** Route params of the Work page; undefined when they are not ours. */
-export function workRoute(
-  params: Readonly<Record<string, string>> | undefined,
-): WorkLink | undefined {
-  const { channel, task, ...rest } = params ?? {};
-  if (Object.keys(rest).length) return undefined;
-  if (channel !== undefined && !UUID.test(channel)) return undefined;
-  if (task !== undefined && !UUID.test(task)) return undefined;
+export function workRoute(params: unknown = {}): WorkLink | undefined {
+  if (typeof params !== "object" || !params || Array.isArray(params))
+    return undefined;
+  const { channel, task, ...rest }: Record<string, unknown> =
+    Object.fromEntries(Object.entries(params));
+  if (Object.keys(rest).length || !isId(channel) || !isId(task))
+    return undefined;
   return { channelId: channel, taskId: task };
 }
 

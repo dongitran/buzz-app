@@ -9,6 +9,8 @@ export type TaskButton =
   | "claim";
 
 const SENDABLE: readonly TaskStatus[] = [
+  // Stopping parks a task here, and Send is how it goes on.
+  "backlog",
   "todo",
   "in_progress",
   "blocked",
@@ -25,16 +27,22 @@ export function taskButtons(task: Task): readonly TaskButton[] {
   const buttons: TaskButton[] = [];
   if (assignee?.agent && SENDABLE.includes(status)) buttons.push("send");
   if (assignee?.agent && STOPPABLE.includes(status)) buttons.push("stop");
-  if (status === "in_review") buttons.push("approve", "requestChanges");
+  if (status === "in_review") buttons.push("approve");
+  // A comment needs somebody to read it.
+  if (status === "in_review" && assignee) buttons.push("requestChanges");
   if (status === "done" || status === "canceled") buttons.push("reopen");
   else if (!assignee) buttons.push("claim");
   return buttons;
 }
 
-/** Giving a task in `status` to an agent: send at once, ask first, or park it. */
-export function sendOnAssign(status: TaskStatus): "send" | "ask" | "never" {
+/** Giving a task to an agent: send at once, ask first, or park it. */
+export function sendOnAssign(
+  status: TaskStatus,
+  blockedBy?: "agent" | "person",
+): "send" | "ask" | "never" {
   if (status === "backlog") return "never";
-  return ENDED.includes(status) ? "ask" : "send";
+  // Somebody blocked it on purpose, or the work already ended.
+  return ENDED.includes(status) || blockedBy === "person" ? "ask" : "send";
 }
 
 /** Whether moving an agent's task should ask "Send to the agent?". */

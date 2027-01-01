@@ -19,6 +19,8 @@ export type Assignable = Readonly<{
   pubkey: string;
   name: string;
   agent: boolean;
+  /** An agent's owner as its profile names it; display only. */
+  ownerPubkey?: string | undefined;
 }>;
 
 export type BoardState = Readonly<{
@@ -26,18 +28,16 @@ export type BoardState = Readonly<{
   status: "loading" | "ready" | "unsupported" | "error";
   /** Stream channels the viewer joined, except ones it may not read. */
   channels: readonly ChannelOption[];
-  /** Every open task of `channels`. */
-  open: readonly Task[];
-  /** Done and canceled tasks read so far. */
-  closed: readonly Task[];
-  closedMore: boolean;
-  closedLoading: boolean;
+  /** Every task of `channels`, whatever its status. */
+  tasks: readonly Task[];
+  /** Done and canceled tasks are left out: too many to show. */
+  closedOmitted: boolean;
   /** By task id, for tasks whose thread matters to their attention state. */
   activity: ReadonlyMap<string, TaskActivity>;
   error?: string | undefined;
 }>;
 
-/** One task kept current, also after it leaves the open set. */
+/** One task kept current. */
 export type TaskWatch = Readonly<{
   /** Undefined while the first read is on its way. */
   snapshot(): TaskRead | undefined;
@@ -46,22 +46,61 @@ export type TaskWatch = Readonly<{
 
 /**
  * Everything the Work UI does with tasks. One per relay session, shared by
- * every surface; see `workController`. Reads only while something subscribes.
+ * every surface; see `workController`.
+ *
+ * Reading:
+ * - The board is one `session.artifacts.sync` per 250 channels:
+ *   {artifact:"current", kinds:[45010], "#h", "#type":["work.task"]}. Reopen
+ *   when the channel list changes. A view the relay ends as `restricted` is
+ *   split in halves until the channel it may not read is left out. A view
+ *   over 4096 tasks is reopened with "#status" of OPEN_STATUSES, and
+ *   `closedOmitted` is set.
+ * - `sync` throws at 32 views per session: catch it and report "error".
+ * - `watch` reads those views and opens none of its own. An id they do not
+ *   hold gets one history read (limit 1): live, deleted or missing; read it
+ *   again when the id leaves a view.
+ * - Every view, timer and read ends when the last listener of `snapshot` or
+ *   `watch` leaves, and when `session.lifetimeSignal` aborts.
+ *
+ * Writing:
+ * - An action that changes nothing (same assignee, same status, an empty
+ *   patch) returns ok and writes nothing.
+ * - Before a write that sends, the agent must be a member of the channel,
+ *   else "failed" and nothing is written.
+ * - Every revision rebuilds the status, priority, assignee ("none" when
+ *   empty) and due tags from its content.
+ * - A revision whose result is unknown: read the head (history, limit 1) and
+ *   go on only when its id is the one signed, else "failed", nothing sent.
+ * - Relay refusals: "conflict: artifact head changed" reads again; "conflict:
+ *   artifact identity is taken" means a task exists; "deleted artifacts
+ *   require restore" means it was deleted meanwhile.
+ * - Opening of a request: "changes" for requestChanges; else "new" without a
+ *   dispatch; else "takeover" for assign; else "changed" when the hash
+ *   differs; else "again".
+ * - A note goes to `root`. Without one, a mention goes to the top level and
+ *   becomes the root, and approve posts nothing.
+ * - A reply the relay refuses because the root was deleted ("reply parent not
+ *   found") goes to the top level, and that message becomes the root.
+ * - "!cancel" replies to `dispatch.message` in the thread of `root`.
  */
 export type WorkController = Readonly<{
   /** Stable between changes, for useSyncExternalStore. */
   snapshot(): BoardState;
   subscribe(listener: () => void): () => void;
-  /** Reads done and canceled tasks, one page per call. */
-  loadClosed(): Promise<void>;
   watch(channelId: string, id: string): TaskWatch;
   /** Newest first. */
   history(channelId: string, id: string): Promise<readonly Revision[]>;
-  /** The task of a thread, deleted ones included. */
+  /**
+   * The task of a thread: the derived id first (also when deleted), then the
+   * current view by "#root". `create` with a `source` asks it first.
+   */
   findByRoot(channelId: string, rootId: string): Promise<TaskRead>;
   /** The channel's members who can be given a task. */
   assignees(channelId: string): Promise<readonly Assignable[]>;
-  /** Who else last changed the title or description, if anyone. */
+  /**
+   * Who else last changed the title or description, if anyone. Ask before a
+   * send, an assign or a move that sends, and requestChanges.
+   */
   textEditedByOther(task: Task): Promise<string | undefined>;
   create(input: NewTask): Promise<ActionResult>;
   /** `base` is the task the person saw; see the action rules for `changed`. */

@@ -49,6 +49,19 @@ export type Dispatch = Readonly<{
   hash: string;
 }>;
 
+/*
+ * Times (startedAt, finishedAt, completedAt, createdAt, updatedAt, dispatch.at)
+ * are Unix seconds, whole numbers.
+ *
+ * Revisions are written with op "create", "update" (status and assignee
+ * changes too), "delete" and "restore". "move" changes the channel, and the
+ * relay refuses it otherwise.
+ *
+ * A head whose content cannot be read is still shown: status, priority and
+ * assignee from its tags (else "backlog" and "none"), no description, seq 0,
+ * createdBy = updatedBy = its author, times = its created_at, readOnly.
+ */
+
 /**
  * The artifact's JSON content. Optional fields are omitted, never written as
  * null; readers accept null as absent. Unknown keys are written back unchanged.
@@ -130,8 +143,6 @@ export type NewTask = Readonly<{
   priority: TaskPriority;
   due?: string | undefined;
   assignee?: Assignee | undefined;
-  /** Person assignee: send a mention. */
-  notify?: boolean | undefined;
   /** Made from a message: one task per thread. */
   source?: Readonly<{ messageId: string; threadRootId: string }> | undefined;
 }>;
@@ -153,7 +164,6 @@ export type TaskAction =
       kind: "assign";
       assignee: Assignee | undefined;
       send: boolean;
-      notify?: boolean | undefined;
     }>
   | Readonly<{ kind: "move"; status: TaskStatus; send: boolean }>
   | Readonly<{ kind: "approve" }>
