@@ -1209,17 +1209,24 @@ plugins**. It needs a community whose relay keeps artifacts (NIP-AR); other
 communities say so and offer no task actions.
 
 Open **Work** from the sidebar to see every task of the stream channels you
-joined, filtered by channel or assignee. A stream channel's menu has **Tasks**
-for its own board, and **Create task** on a message makes the task of that
-thread, or opens it when the thread already has one. Move a card with its menu
-or by dragging it, and open it for its fields, history and replies.
+joined, filtered by channel or assignee; huddles hold no tasks. A stream
+channel's menu has **Tasks** for its own board, and **Create task** on a message
+makes the task of that thread, or opens it when the thread already has one.
+Move a card with its menu or by dragging it, and open it for its fields,
+history and replies.
 
 Assigning a task to an agent sends it a message, which the board asks about
 first where that could start work by surprise, and shows you the text before it
 goes out when somebody else wrote it. **Stop** parks the task in Backlog and
-sends `!cancel`; an agent stops at once only for people it listens to. Task
-titles and descriptions are visible to everyone in the channel, and anyone who
-can write there can edit or delete them; the history shows who did.
+sends `!cancel` when the agent has a turn to end; it stops at once only for
+people it listens to. A card flags an agent task that needs a look, such as a
+request it didn't pick up, a reply that didn't mention it, or text changed since
+it was sent.
+
+When somebody moves a task that has a thread to Done or Canceled, or reopens it,
+Buzz adds a short note to the thread without mentioning anyone. Task titles and
+descriptions are visible to everyone in the channel, and anyone who can write
+there can edit or delete them; the history shows who did.
 
 ## Attention
 
