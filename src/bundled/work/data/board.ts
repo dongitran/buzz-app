@@ -38,6 +38,17 @@ const option = ({ id, name, readOnly }: ChannelSummary) => ({
   writable: !readOnly,
 });
 
+const sameRoster = (a: readonly string[] = [], b: readonly string[] = []) =>
+  a === b ||
+  (a.length === b.length && a.every((key, index) => key === b[index]));
+
+/** Whether the board would say the same about a channel and its members. */
+const sameChannel = (a: ChannelSummary, b: ChannelSummary | undefined) =>
+  a.id === b?.id &&
+  a.name === b.name &&
+  a.readOnly === b.readOnly &&
+  sameRoster(a.members, b.members);
+
 /** The tasks of every stream channel the viewer joined, kept current. */
 export class BoardViews {
   private readonly session: RelaySession;
@@ -52,6 +63,9 @@ export class BoardViews {
   private readonly held = new Map<string, readonly Task[]>();
   private readonly parsed = new WeakMap<EventData, Task | null>();
   private channels: readonly ChannelSummary[] = [];
+  /** The channels `options` was made from. */
+  private shown: readonly ChannelSummary[] = [];
+  private options: BoardState["channels"] = [];
   private failure: string | undefined;
   private unsubscribe: (() => void) | undefined;
 
@@ -84,16 +98,29 @@ export class BoardViews {
       this.snapshots().find((view) => view.status === "error")?.error;
     return {
       status: this.status(error),
-      channels: this.channels
-        .filter((channel) => !this.excluded.has(channel.id))
-        .map(option)
-        .sort((a, b) => a.name.localeCompare(b.name)),
+      channels: this.list(),
       tasks: this.channels.flatMap(
         (channel) => this.held.get(channel.id) ?? [],
       ),
       closedOmitted: [...this.views.keys()].some((key) => this.capped.has(key)),
       ...(error ? { error } : {}),
     };
+  }
+
+  /** The same list until a channel or its members change: the UI asks who can
+   * be given a task again whenever it gets a new one. */
+  private list(): BoardState["channels"] {
+    const shown = this.channels
+      .filter((channel) => !this.excluded.has(channel.id))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const same =
+      shown.length === this.shown.length &&
+      shown.every((channel, index) => sameChannel(channel, this.shown[index]));
+    if (!same) {
+      this.shown = shown;
+      this.options = shown.map(option);
+    }
+    return this.options;
   }
 
   find(channelId: string, id: string): Task | undefined {

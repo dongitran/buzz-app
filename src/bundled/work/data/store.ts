@@ -32,23 +32,15 @@ const version = (read: TaskRead | undefined) => {
   return read.state === "deleted" ? read.eventId : "missing";
 };
 
-const sameList = <T>(
-  a: readonly T[],
-  b: readonly T[],
-  same: (x: T, y: T | undefined) => boolean,
-) => a.length === b.length && a.every((item, index) => same(item, b[index]));
-
 const sameBoard = (a: BoardState, b: BoardState) =>
   a.status === b.status &&
   a.error === b.error &&
   a.closedOmitted === b.closedOmitted &&
   a.activity === b.activity &&
-  sameList(a.tasks, b.tasks, (x, y) => x === y) &&
-  sameList(
-    a.channels,
-    b.channels,
-    (x, y) => x.id === y?.id && x.name === y.name && x.writable === y.writable,
-  );
+  // The views keep this list until a channel or its members change.
+  a.channels === b.channels &&
+  a.tasks.length === b.tasks.length &&
+  a.tasks.every((task, index) => task === b.tasks[index]);
 
 /** The board and single-task watches, reading only while someone listens. */
 export class WorkStore {

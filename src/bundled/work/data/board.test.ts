@@ -101,6 +101,25 @@ describe("the board", () => {
     );
   });
 
+  it("renews its channel list only when a channel's members change", async () => {
+    const h = await setup();
+    await h.add("One");
+    const changed = vi.fn();
+    stops.push(h.work.subscribe(changed));
+    await vi.waitFor(() => expect(h.titles()).toEqual(["One"]));
+    const { channels } = h.work.snapshot();
+    await h.add("Two");
+    await vi.waitFor(() => expect(h.titles()).toEqual(["One", "Two"]));
+    expect(h.work.snapshot().channels).toBe(channels);
+    changed.mockClear();
+    // Who can be given a task is read again when the list is a new one.
+    h.f.relay.removeMember(h.channel, h.f.scout.pubkey);
+    h.f.announceChannels();
+    await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+    expect(h.work.snapshot().channels).not.toBe(channels);
+    expect(h.work.snapshot().channels).toEqual(channels);
+  });
+
   it("follows a channel joined while it is shown", async () => {
     const h = await setup();
     h.watchBoard();
