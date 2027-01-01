@@ -94,11 +94,11 @@ function Summary({
   people: readonly Person[];
 }) {
   return (
-    <>
-      <span className={styles.icon} aria-hidden="true">
+    <div className={styles.summary} aria-hidden="true">
+      <span className={styles.icon}>
         {going ? <PhoneIcon size={22} /> : <PhoneEndIcon size={22} />}
       </span>
-      <div className={styles.details} aria-hidden="true">
+      <div className={styles.details}>
         <strong>Call with {agent}</strong>
         <span className={styles.when}>
           {going
@@ -116,7 +116,7 @@ function Summary({
           </span>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
