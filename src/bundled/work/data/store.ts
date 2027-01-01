@@ -91,6 +91,11 @@ export class WorkStore {
     return handle;
   };
 
+  /** Reads the threads again at once, after a reply went out. */
+  readonly reread = (): void => {
+    if (this.running) this.activity.reread();
+  };
+
   /** A head just written, for a watched task that no view holds. */
   readonly note = (read: TaskRead, channelId: string, id: string): void => {
     const entry = this.watched.get(keyOf(channelId, id));

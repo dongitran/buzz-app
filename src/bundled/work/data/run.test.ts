@@ -264,6 +264,8 @@ describe("acting on a task", () => {
     const again = ok(await work.run(task, { kind: "send" }));
     expect(again.content).toMatchObject({ seq: 2 });
     expect(again.content.dispatch?.message).toBeDefined();
+    // The agent may have no memory of the first turn.
+    expect(f.relay.messages.at(-1)?.content).toContain("Read the thread first");
   });
 
   it("links a request that went out but was never recorded", async () => {

@@ -13,7 +13,9 @@ export type Opening =
   | Readonly<{ kind: "changes"; comment: string }>;
 
 const OPENINGS = {
-  again: "Continue this task from where it stopped.",
+  // A stopped turn takes its session with it: the next one starts from nothing.
+  again:
+    "Read the thread first, then continue this task from where it stopped.",
   takeover: "Take over this task. Read the thread first.",
   changed: "This task changed. Follow this version.",
 } as const;

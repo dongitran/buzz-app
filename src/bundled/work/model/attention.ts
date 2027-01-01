@@ -23,6 +23,9 @@ export type TaskActivity = Readonly<{
   agentRepliedAt?: number | undefined;
   /** A person's message after the agent's question that did not mention it. */
   unansweredAt?: number | undefined;
+  /** The agent's message after a person answered its question, with the task
+   * still blocked. */
+  followedUpAt?: number | undefined;
 }>;
 
 /** The hash a request message carries for its title and description. */
@@ -50,6 +53,22 @@ function requestProblem(
   return age > NOT_PICKED_UP_SECS ? "notPickedUp" : undefined;
 }
 
+/** An agent's question that a person may have answered. */
+function questionProblem({
+  unansweredAt,
+  followedUpAt,
+}: TaskActivity): Attention | undefined {
+  if (unansweredAt !== undefined) return "replyNotDelivered";
+  return followedUpAt === undefined ? undefined : "repliedNotUpdated";
+}
+
+/** The text changed after the request for it went out. */
+const changedSinceSent = ({ title, content }: Task): Attention | undefined =>
+  !content.dispatch ||
+  content.dispatch.hash === requestHash(title, content.description)
+    ? undefined
+    : "changedSinceSent";
+
 /**
  * What a person should check on an agent's task, from stored data and its
  * thread: reactions are removed when a turn ends, so they prove nothing later.
@@ -59,16 +78,12 @@ export function attention(
   now: number,
   activity: TaskActivity = {},
 ): Attention | undefined {
-  const { assignee, status, blockedBy, dispatch } = task.content;
+  const { assignee, status, blockedBy } = task.content;
   if (!assignee?.agent) return undefined;
   if (status === "blocked")
-    return blockedBy === "agent" && activity.unansweredAt !== undefined
-      ? "replyNotDelivered"
-      : undefined;
+    return blockedBy === "agent" ? questionProblem(activity) : undefined;
+  // A result in review may be for an older text.
+  if (status === "in_review") return changedSinceSent(task);
   if (status !== "todo" && status !== "in_progress") return undefined;
-  const problem = requestProblem(task, now, activity);
-  if (problem) return problem;
-  return dispatch?.hash === requestHash(task.title, task.content.description)
-    ? undefined
-    : "changedSinceSent";
+  return requestProblem(task, now, activity) ?? changedSinceSent(task);
 }

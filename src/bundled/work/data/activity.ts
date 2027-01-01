@@ -21,6 +21,29 @@ function needsLook(task: Task, at: number): boolean {
 const tagged = (message: EventData, name: string, value: string) =>
   message.tags.some((tag) => tag[0] === name && tag[1] === value);
 
+/**
+ * When the agent wrote after a person answered its question: a mention since
+ * the task became blocked, so the question itself never counts.
+ */
+function followedUpAt(
+  task: Task,
+  agent: string,
+  people: readonly EventData[],
+  replies: readonly number[],
+): number | undefined {
+  const { status, updatedAt } = task.content;
+  if (status !== "blocked") return undefined;
+  // Infinity without an answer, which no message comes after.
+  const answeredAt = Math.min(
+    ...people
+      .filter((message) => message.created_at >= updatedAt)
+      .filter((message) => tagged(message, "p", agent))
+      .map((message) => message.created_at),
+  );
+  const later = replies.filter((at) => at > answeredAt);
+  return later.length ? Math.max(...later) : undefined;
+}
+
 /** What the thread shows about the agent since its request. */
 function threadActivity(
   task: Task,
@@ -38,27 +61,29 @@ function threadActivity(
   const replies = thread
     .filter((message) => message.pubkey === agent)
     .map((message) => message.created_at);
-  const asked = Math.max(dispatch.at, ...replies);
-  const after = thread.filter(
-    (message) =>
-      message.created_at > asked &&
-      message.pubkey !== agent &&
-      !isAgent(message.pubkey),
+  const people = thread.filter(
+    (message) => message.pubkey !== agent && !isAgent(message.pubkey),
   );
+  const asked = Math.max(dispatch.at, ...replies);
+  const after = people.filter((message) => message.created_at > asked);
   // One mention is enough: the agent has the answer.
   const unanswered =
     after.length > 0 && !after.some((message) => tagged(message, "p", agent));
+  const followedUp = followedUpAt(task, agent, people, replies);
   return {
     ...(asked > dispatch.at ? { agentRepliedAt: asked } : {}),
     ...(unanswered
       ? { unansweredAt: Math.max(...after.map((item) => item.created_at)) }
       : {}),
+    ...(followedUp === undefined ? {} : { followedUpAt: followedUp }),
   };
 }
 
+/** `strong` reads the relay's writer, which has what was just sent. */
 async function readActivity(
   session: RelaySession,
   tasks: readonly Task[],
+  strong: boolean,
 ): Promise<ReadonlyMap<string, TaskActivity>> {
   const roots = tasks.flatMap((task) => task.root ?? []);
   const channels = [...new Set(tasks.map((task) => task.channelId))];
@@ -68,7 +93,13 @@ async function readActivity(
   const pages: Promise<readonly EventData[]>[] = [];
   for (let start = 0; start < roots.length; start += ROOTS_PER_READ) {
     const part = roots.slice(start, start + ROOTS_PER_READ);
-    pages.push(readMessages(session, { "#h": channels, "#e": part, since }));
+    const filter = { "#h": channels, "#e": part, since };
+    pages.push(
+      readMessages(
+        session,
+        strong ? { ...filter, consistency: "strong" } : filter,
+      ),
+    );
   }
   const messages = (await Promise.all(pages)).flat();
   await namesOf(
@@ -85,12 +116,13 @@ async function readActivity(
 const describe = (activity: ReadonlyMap<string, TaskActivity>) =>
   JSON.stringify([...activity].sort(([a], [b]) => a.localeCompare(b)));
 
+/** What the activity of a task is computed from, besides its messages. */
 const signature = (tasks: readonly Task[]) =>
   tasks
-    .map(
-      (task) =>
-        `${task.id} ${task.root} ${task.content.status} ${task.content.dispatch?.at}`,
-    )
+    .map(({ id, root, content }) => {
+      const { status, dispatch, updatedAt } = content;
+      return `${id} ${root} ${status} ${dispatch?.at} ${updatedAt}`;
+    })
     .sort()
     .join("\n");
 
@@ -107,12 +139,12 @@ export function activityReader(
 
   const wanted = () => tasks().filter((task) => needsLook(task, now()));
 
-  async function refresh() {
+  async function refresh(strong: boolean): Promise<void> {
     const started = ++generation;
     const looked = wanted();
     watched = signature(looked);
     const next = looked.length
-      ? await readActivity(session, looked)
+      ? await readActivity(session, looked, strong)
       : new Map<string, TaskActivity>();
     // A newer read, or the end of the board, owns the result now.
     if (started !== generation || describe(next) === describe(activity)) return;
@@ -121,17 +153,19 @@ export function activityReader(
   }
 
   // A failed read keeps what was known; the next tick reads again.
-  const update = () => void refresh().catch(() => {});
+  const update = (strong = false) => void refresh(strong).catch(() => {});
 
   return {
     snapshot: () => activity,
     start() {
-      timer ??= setInterval(update, TICK_MS);
+      timer ??= setInterval(() => update(), TICK_MS);
     },
     /** Reads again when the set of tasks that need a look changed. */
     track() {
       if (signature(wanted()) !== watched) update();
     },
+    /** Reads again at once, after a message of ours went out. */
+    reread: () => update(true),
     stop() {
       generation++;
       clearInterval(timer);

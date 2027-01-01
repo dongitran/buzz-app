@@ -81,10 +81,28 @@ describe("what an agent's task asks a person to check", () => {
       "changedSinceSent",
     ],
     [
+      "a result for text that changed since",
+      sent(MINUTE, { status: "in_review" }, "Check every backup"),
+      {},
+      "changedSinceSent",
+    ],
+    [
+      "a result for the text as sent",
+      sent(MINUTE, { status: "in_review" }),
+      {},
+      undefined,
+    ],
+    [
       "an answer that did not reach it",
       sent(MINUTE, { status: "blocked", blockedBy: "agent" }),
       { unansweredAt: NOW },
       "replyNotDelivered",
+    ],
+    [
+      "an agent that wrote again without taking the task up",
+      sent(MINUTE, { status: "blocked", blockedBy: "agent" }),
+      { followedUpAt: NOW },
+      "repliedNotUpdated",
     ],
     [
       "a task a person blocked",

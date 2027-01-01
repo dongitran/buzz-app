@@ -210,6 +210,83 @@ describe("watching one task", () => {
 });
 
 describe("thread activity", () => {
+  type Harness = Awaited<ReturnType<typeof setup>>;
+
+  /** A task the agent blocked a minute ago, and who says what in its thread. */
+  async function blocked(h: Harness, title: string) {
+    const task = await h.add(title);
+    const now = Math.floor(Date.now() / 1000);
+    const { dispatch } = task.content;
+    h.f.write(h.f.scout, task.id, {
+      status: "blocked",
+      blockedBy: "agent",
+      updatedAt: now - 60,
+      ...(dispatch && { dispatch: { ...dispatch, at: now - 100 } }),
+    });
+    const root = task.root ?? "";
+    const ask = (text: string, later: number) =>
+      h.f.say(h.f.scout, h.channel, text, { root, later });
+    const answer = (text: string, later: number) =>
+      h.f.say(h.f.bob, h.channel, text, {
+        root,
+        later,
+        mentions: [h.f.scout.pubkey],
+      });
+    return { id: task.id, now, root, ask, answer };
+  }
+
+  const warnings = (h: Harness) => {
+    const { tasks, activity } = h.work.snapshot();
+    const now = Math.floor(Date.now() / 1000);
+    return Object.fromEntries(
+      tasks.map((task) => [
+        task.title,
+        attention(task, now, activity.get(task.id)),
+      ]),
+    );
+  };
+
+  it("hints when the agent writes after an answer and stays blocked", async () => {
+    const h = await setup();
+    const waiting = await blocked(h, "Waiting");
+    const stayed = await blocked(h, "Stayed");
+    const again = await blocked(h, "Asked again");
+    for (const thread of [waiting, stayed, again]) {
+      thread.ask("Which log?", -50);
+      thread.answer("The nightly one", -40);
+    }
+    stayed.ask("Never mind then.", -30);
+    // A second question: the earlier answer is not one to it.
+    h.f.write(h.f.scout, again.id, { updatedAt: again.now - 20 });
+    again.ask("And which day?", -10);
+    h.watchBoard();
+    await vi.waitFor(() =>
+      expect(warnings(h)).toEqual({
+        Waiting: undefined,
+        Stayed: "repliedNotUpdated",
+        "Asked again": undefined,
+      }),
+    );
+  });
+
+  it("reads the thread again as soon as a reply is sent", async () => {
+    const h = await setup();
+    const thread = await blocked(h, "Asked");
+    thread.ask("Which log?", -50);
+    h.f.say(h.f.bob, h.channel, "The nightly one", {
+      root: thread.root,
+      later: -40,
+    });
+    h.watchBoard();
+    await vi.waitFor(() =>
+      expect(warnings(h)).toEqual({ Asked: "replyNotDelivered" }),
+    );
+    const [task] = h.work.snapshot().tasks;
+    if (!task) throw new Error("No task");
+    await h.work.run(task, { kind: "reply", text: "Please read it." });
+    await vi.waitFor(() => expect(warnings(h)).toEqual({ Asked: undefined }));
+  });
+
   it("tells whether the agent got the answer to its question", async () => {
     const h = await setup();
     const answered = await h.add("Answered");

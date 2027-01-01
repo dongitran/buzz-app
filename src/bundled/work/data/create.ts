@@ -1,7 +1,7 @@
 import type { RelaySession } from "../../../features/relay/session";
 import { otherWriter } from "../model/merge";
 import { toRevision } from "../model/parse";
-import type { ActionResult, Task, TaskRead } from "../model/types";
+import type { ActionResult, Revision, Task, TaskRead } from "../model/types";
 import type { BoardState, WorkController } from "./controller";
 import { taskOf } from "./effects";
 import { assignees } from "./people";
@@ -69,7 +69,7 @@ function build(session: RelaySession): WorkController {
     snapshot: store.snapshot,
     subscribe: store.subscribe,
     watch: store.watch,
-    async history(channelId, id) {
+    async history(channelId, id): Promise<readonly Revision[]> {
       const revisions = await readRevisions(session, channelId, id);
       return revisions.flatMap((event) => toRevision(event) ?? []);
     },
@@ -77,7 +77,12 @@ function build(session: RelaySession): WorkController {
     assignees: (channelId) => assignees(session, channelId),
     textEditedByOther: (task) => textEditedByOther(session, task),
     create: actions.create,
-    run: actions.run,
+    async run(base, action): Promise<ActionResult> {
+      const result = await actions.run(base, action);
+      // A reply writes no revision, yet changes what the thread says.
+      if (result.ok && action.kind === "reply") store.reread();
+      return result;
+    },
     restore: actions.restore,
   };
 }
