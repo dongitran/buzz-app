@@ -149,14 +149,15 @@ describe("the board", () => {
     expect(seen).not.toContain("loading");
   });
 
-  it("says so when the session has no room for another view", async () => {
+  it("says so when the session has no room for another view, and tries again", async () => {
     const h = await setup();
     // Other features share the session's 32 views.
-    for (let open = 0; open < 32; open++)
+    const others = Array.from({ length: 32 }, () =>
       h.f.session.artifacts.sync({
         artifact: "current",
         "#h": [crypto.randomUUID()],
-      });
+      }),
+    );
     h.watchBoard();
     await vi.waitFor(() =>
       expect(h.work.snapshot()).toMatchObject({
@@ -164,6 +165,9 @@ describe("the board", () => {
         error: expect.stringContaining("Too many live lists"),
       }),
     );
+    others[0]?.dispose();
+    h.work.retry();
+    await h.ready();
   });
 
   it("ends every view when the last listener leaves", async () => {

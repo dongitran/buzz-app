@@ -91,6 +91,13 @@ export class WorkStore {
     };
   };
 
+  readonly retry = (): void => {
+    if (!this.running) return;
+    this.session.channels.refreshList?.();
+    this.board.stop();
+    this.board.start();
+  };
+
   /** One handle per task, so subscribing to it stays stable across renders. */
   readonly watch = (channelId: string, id: string): TaskWatch => {
     const key = keyOf(channelId, id);

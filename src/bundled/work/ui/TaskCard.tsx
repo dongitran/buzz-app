@@ -44,6 +44,7 @@ export function TaskCard(props: CardProps) {
       <div className={styles.cardHead}>
         <button
           type="button"
+          data-task-id={task.id}
           className={`${styles.cardTitle} text-body`}
           onClick={() => onOpen(task)}
         >

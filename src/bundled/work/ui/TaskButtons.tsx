@@ -73,24 +73,27 @@ export function TaskButtons({
   const specs = specsOf(task, viewer, actions, () => setAsking(true));
   return (
     <>
-      <div className={styles.row}>
-        {buttons.map((button) => (
-          <Button
-            key={button}
-            size="sm"
-            variant={specs[button].primary ? "prominent" : "subtle"}
-            disabled={locked || (absent && specs[button].sends)}
-            onClick={specs[button].run}
-          >
-            {specs[button].label}
-          </Button>
-        ))}
-        {task.content.status === "backlog" && buttons.includes("send") && (
-          <span className="text-caption text-subtle">
-            Parked in Backlog, not sent
-          </span>
-        )}
-      </div>
+      {/* An empty row would still take its place in the panel. */}
+      {buttons.length > 0 && (
+        <div className={styles.row}>
+          {buttons.map((button) => (
+            <Button
+              key={button}
+              size="sm"
+              variant={specs[button].primary ? "prominent" : "subtle"}
+              disabled={locked || (absent && specs[button].sends)}
+              onClick={specs[button].run}
+            >
+              {specs[button].label}
+            </Button>
+          ))}
+          {task.content.status === "backlog" && buttons.includes("send") && (
+            <span className="text-caption text-subtle">
+              Parked in Backlog, not sent
+            </span>
+          )}
+        </div>
+      )}
       {asking && buttons.includes("requestChanges") && (
         <ChangesBox
           task={task}

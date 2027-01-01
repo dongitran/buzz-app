@@ -1,3 +1,4 @@
+import { AlertDialog } from "../../../shared/design-system/ui/AlertDialog";
 import { Button } from "../../../shared/design-system/ui/Button";
 import { Dialog } from "../../../shared/design-system/ui/Dialog";
 import type { Question } from "./actions";
@@ -21,15 +22,15 @@ function SendQuestion({
 }) {
   const { agent, task, keep, answer } = question;
   const name = usePeople([agent]).name(agent);
+  const cancel = () => answer(undefined);
   return (
-    <Dialog
-      open
-      size="compact"
+    <AlertDialog
       title="Send to agent?"
       description={`${name} gets “${task.title}” and starts working on it.`}
-      onOpenChange={(open) => !open && answer(undefined)}
+      onClose={cancel}
       actions={
         <>
+          <Button onClick={cancel}>Cancel</Button>
           <Button onClick={() => answer("keep")}>{keep}</Button>
           <Button variant="prominent" onClick={() => answer("send")}>
             Send

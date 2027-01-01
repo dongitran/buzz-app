@@ -3,28 +3,22 @@ import {
   ListChecksIcon,
   PlusIcon,
 } from "../../../shared/design-system/icons/index";
-import { Button } from "../../../shared/design-system/ui/Button";
 import { FullPageSurface } from "../../../shared/design-system/ui/FullPageSurface";
+import { IconButton } from "../../../shared/design-system/ui/IconButton";
 import {
   PanelHeader,
   PanelHeaderLabel,
 } from "../../../shared/design-system/ui/PanelHeader";
-import type { BoardState, WorkController } from "../data/controller";
+import type { WorkController } from "../data/controller";
 import type { WorkLink } from "../model/link";
-import { type TaskActions, useTaskActions } from "./actions";
-import { Board, BoardNotice } from "./Board";
-import { useBoard, useBoardView } from "./hooks";
+import { useTaskActions } from "./actions";
+import { BoardNotice } from "./Board";
+import { useBoard } from "./hooks";
 import { ActionDialog } from "./ReviewSend";
 import { TaskForm } from "./TaskForm";
-import { TaskPanel } from "./TaskPanel";
 import styles from "./Work.module.css";
-import {
-  type Filter,
-  filteredChannel,
-  filterTasks,
-  useFilter,
-  WorkFilters,
-} from "./WorkFilters";
+import { WorkBoard } from "./WorkBoard";
+import { filteredChannel, useFilter } from "./WorkFilters";
 
 export type WorkPageProps = Readonly<{
   controller: WorkController;
@@ -43,13 +37,11 @@ export function WorkPage(props: WorkPageProps) {
   const [creating, setCreating] = useState(false);
   const writable = board.channels.filter((item) => item.writable);
   const preset = filteredChannel(filter);
+  const startTask = () => setCreating(true);
   return (
     <FullPageSurface aria-label="Work">
       <div className={styles.surface}>
-        <WorkHeader
-          writable={!!writable.length}
-          onNew={() => setCreating(true)}
-        />
+        <WorkHeader writable={!!writable.length} onNew={startTask} />
         {board.status === "ready" ? (
           <WorkBoard
             {...props}
@@ -57,9 +49,10 @@ export function WorkPage(props: WorkPageProps) {
             actions={actions}
             filter={filter}
             onFilter={setFilter}
+            onNew={writable.length ? startTask : undefined}
           />
         ) : (
-          <BoardNotice board={board} />
+          <BoardNotice board={board} onRetry={controller.retry} />
         )}
       </div>
       <ActionDialog question={actions.question} />
@@ -96,85 +89,15 @@ function WorkHeader({
         <PanelHeaderLabel title="Work" icon={<ListChecksIcon size="1rem" />} />
       }
       actions={
-        <Button size="sm" disabled={!writable} onClick={onNew}>
-          <PlusIcon size={14} aria-hidden="true" /> New task
-        </Button>
+        <IconButton
+          aria-label="New task"
+          title="New task"
+          size="toolbar"
+          disabled={!writable}
+          icon={<PlusIcon size="1rem" aria-hidden="true" />}
+          onClick={onNew}
+        />
       }
     />
-  );
-}
-
-function WorkBoard({
-  board,
-  actions,
-  filter,
-  onFilter,
-  ...page
-}: WorkPageProps & {
-  board: BoardState;
-  actions: TaskActions;
-  filter: Filter;
-  onFilter(filter: Filter): void;
-}) {
-  const { controller, viewer, route, onRoute, onOpenThread } = page;
-  const view = useBoardView(controller, board);
-  const open = route.channelId && route.taskId;
-  return (
-    <>
-      <WorkFilters
-        channels={board.channels}
-        filter={filter}
-        onChange={onFilter}
-      />
-      <div className={styles.body} data-detail={open ? "" : undefined}>
-        <Board
-          tasks={filterTasks(board.tasks, filter, viewer)}
-          closedOmitted={board.closedOmitted}
-          view={view}
-          actions={actions}
-          onOpen={(task) =>
-            onRoute({ channelId: task.channelId, taskId: task.id })
-          }
-          onOpenThread={onOpenThread}
-        />
-        {route.channelId && route.taskId && (
-          <TaskAside
-            {...page}
-            actions={actions}
-            channelId={route.channelId}
-            taskId={route.taskId}
-          />
-        )}
-      </div>
-    </>
-  );
-}
-
-function TaskAside({
-  controller,
-  viewer,
-  onRoute,
-  onOpenThread,
-  channelId,
-  taskId,
-  actions,
-}: Omit<WorkPageProps, "route"> & {
-  channelId: string;
-  taskId: string;
-  actions: TaskActions;
-}) {
-  return (
-    <aside className={styles.detail} aria-label="Task">
-      <TaskPanel
-        key={taskId}
-        controller={controller}
-        viewer={viewer}
-        channelId={channelId}
-        taskId={taskId}
-        actions={actions}
-        onClose={() => onRoute({})}
-        onOpenThread={onOpenThread}
-      />
-    </aside>
   );
 }

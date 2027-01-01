@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { Field } from "../../../shared/design-system/ui/Field";
 import { Input } from "../../../shared/design-system/ui/Input";
 import { Select } from "../../../shared/design-system/ui/Select";
@@ -40,10 +41,15 @@ export function TaskFormFields({
   channels,
   draft,
   update,
-}: Props) {
+  fieldsRef,
+  titleRef,
+}: Props & {
+  fieldsRef: Ref<HTMLDivElement>;
+  titleRef: Ref<HTMLInputElement>;
+}) {
   const assignees = useAssignees(controller, draft.channelId || undefined);
   return (
-    <div className={styles.stack}>
+    <div className={styles.stack} ref={fieldsRef}>
       {channels && (
         <Select
           label="Channel"
@@ -64,7 +70,7 @@ export function TaskFormFields({
           }
         />
       )}
-      <TextFields draft={draft} update={update} />
+      <TextFields draft={draft} update={update} titleRef={titleRef} />
       <PlanFields draft={draft} update={update} />
       <AssigneePicker
         assignees={assignees.list}
@@ -84,11 +90,16 @@ export function TaskFormFields({
   );
 }
 
-function TextFields({ draft, update }: Pick<Props, "draft" | "update">) {
+function TextFields({
+  draft,
+  update,
+  titleRef,
+}: Pick<Props, "draft" | "update"> & { titleRef: Ref<HTMLInputElement> }) {
   return (
     <>
       <Field label="Title" error={draft.title && titleError(draft.title)}>
         <Input
+          ref={titleRef}
           value={draft.title}
           maxLength={TITLE_MAX_CHARS}
           onValueChange={(title) => update({ title })}

@@ -8,8 +8,8 @@ import { Button } from "../../../shared/design-system/ui/Button";
 import { EmptyState } from "../../../shared/design-system/ui/EmptyState";
 import type { ChannelOption, WorkController } from "../data/controller";
 import { type TaskActions, useTaskActions } from "./actions";
-import { Board, BoardNotice } from "./Board";
-import { useBoard, useBoardView } from "./hooks";
+import { Board, BoardNotice, NoTasks } from "./Board";
+import { useBoard, useBoardView, useTaskFocus } from "./hooks";
 import { ActionDialog } from "./ReviewSend";
 import { TaskForm } from "./TaskForm";
 import { TaskPanel } from "./TaskPanel";
@@ -27,7 +27,8 @@ export function ChannelTasks(props: Props) {
   const { controller, channelId } = props;
   const board = useBoard(controller);
   const channel = board.channels.find((item) => item.id === channelId);
-  if (board.status !== "ready") return <BoardNotice board={board} />;
+  if (board.status !== "ready")
+    return <BoardNotice board={board} onRetry={controller.retry} />;
   if (!channel)
     return (
       <EmptyState
@@ -56,6 +57,7 @@ function ChannelBoard(props: Props & { channel: ChannelOption }) {
         actions={actions}
         selected={selected}
         onSelect={setSelected}
+        onNew={() => setCreating(true)}
       />
       <ActionDialog question={actions.question} />
       {creating && (
@@ -84,17 +86,25 @@ function Content({
   actions,
   selected,
   onSelect,
+  onNew,
 }: Props & {
   channel: ChannelOption;
   actions: TaskActions;
   selected: string | undefined;
   onSelect(taskId: string): void;
+  onNew(): void;
 }) {
   const board = useBoard(controller);
   const view = useBoardView(controller, board);
+  const focus = useTaskFocus(selected);
   if (selected)
     return (
-      <div className={styles.fill}>
+      <section
+        className={styles.fill}
+        aria-label="Task"
+        ref={focus.panel}
+        tabIndex={-1}
+      >
         <TaskPanel
           key={selected}
           controller={controller}
@@ -104,18 +114,26 @@ function Content({
           actions={actions}
           onOpenThread={onOpenThread}
         />
-      </div>
+      </section>
     );
+  const tasks = board.tasks.filter((task) => task.channelId === channel.id);
   return (
-    <div className={styles.body}>
-      <Board
-        tasks={board.tasks.filter((task) => task.channelId === channel.id)}
-        closedOmitted={board.closedOmitted}
-        view={view}
-        actions={actions}
-        onOpen={(task) => onSelect(task.id)}
-        onOpenThread={onOpenThread}
-      />
+    <div className={styles.body} ref={focus.board} tabIndex={-1}>
+      {tasks.length || board.closedOmitted ? (
+        <Board
+          tasks={tasks}
+          closedOmitted={board.closedOmitted}
+          view={view}
+          actions={actions}
+          onOpen={(task) => onSelect(task.id)}
+          onOpenThread={onOpenThread}
+        />
+      ) : (
+        <NoTasks
+          onNew={channel.writable ? onNew : undefined}
+          reason="You can read this channel, but not add tasks to it."
+        />
+      )}
     </div>
   );
 }
@@ -134,12 +152,13 @@ function Toolbar({
 }) {
   return (
     <div className={styles.toolbar}>
+      {/* Keys keep one button from turning into the other under the focus. */}
       {open ? (
-        <Button size="sm" variant="ghost" onClick={onBack}>
+        <Button key="back" size="sm" variant="ghost" onClick={onBack}>
           <CaretLeftIcon size={14} aria-hidden="true" /> Back to board
         </Button>
       ) : (
-        <Button size="sm" disabled={!writable} onClick={onNew}>
+        <Button key="new" size="sm" disabled={!writable} onClick={onNew}>
           <PlusIcon size={14} aria-hidden="true" /> New task
         </Button>
       )}

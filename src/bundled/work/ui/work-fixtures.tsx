@@ -109,6 +109,7 @@ export function fakeController(
       snapshot: () => board.tasks.find((item) => item.root === rootId),
       subscribe,
     }),
+    retry: vi.fn(),
     history: async () => [],
     findByRoot: async () => ({ state: "missing" }),
     assignees: async () => [

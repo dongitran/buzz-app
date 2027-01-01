@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "../../../shared/design-system/ui/Button";
 import { Dialog } from "../../../shared/design-system/ui/Dialog";
 import { useToastNotification } from "../../../shared/design-system/ui/Toast";
@@ -87,6 +87,15 @@ export function TaskForm({
 }) {
   const [draft, setDraft] = useState(() => firstDraft(initial, channels));
   const { saving, create } = useCreate(controller, initial.source, onCreated);
+  const fields = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLInputElement>(null);
+  // The first field still to fill: the channel, else the title. The channel's
+  // select takes no ref; it is the first of the form's.
+  const firstField = () =>
+    (draft.channelId
+      ? title.current
+      : fields.current?.querySelector<HTMLElement>('[role="combobox"]')) ??
+    true;
   return (
     <Dialog
       open
@@ -94,6 +103,7 @@ export function TaskForm({
       preventClose={saving}
       dismissOnOutsideClick={false}
       onOpenChange={(open) => !open && onClose()}
+      initialFocus={firstField}
       actions={
         <FormActions
           saving={saving}
@@ -104,6 +114,8 @@ export function TaskForm({
       }
     >
       <TaskFormFields
+        fieldsRef={fields}
+        titleRef={title}
         controller={controller}
         viewer={viewer}
         channels={channels}

@@ -2,8 +2,11 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { WorkController } from "../data/controller";
 import type { WorkLink } from "../model/link";
+import { ChannelTasks } from "./ChannelTasks";
 import {
   BEA,
   fakeController,
@@ -14,6 +17,7 @@ import {
   SCOUT,
   stubBrowser,
   task,
+  uuid,
 } from "./work-fixtures";
 import { WorkPage } from "./WorkPage";
 
@@ -37,6 +41,20 @@ function renderPage(
       onRoute={vi.fn()}
       onOpenThread={vi.fn()}
     />,
+  );
+}
+
+/** The page with its address kept, as the app keeps it. */
+function Routed({ controller }: { controller: WorkController }) {
+  const [route, setRoute] = useState<WorkLink>({});
+  return (
+    <WorkPage
+      controller={controller}
+      viewer={ME}
+      route={route}
+      onRoute={setRoute}
+      onOpenThread={vi.fn()}
+    />
   );
 }
 
@@ -78,8 +96,12 @@ it("asks before a move would send to the agent, and obeys the answer", async () 
     await user.click(
       await screen.findByRole("menuitemradio", { name: "Todo" }),
     );
-    return screen.findByRole("dialog", { name: "Send to agent?" });
+    return screen.findByRole("alertdialog", { name: "Send to agent?" });
   };
+  await user.click(
+    within(await moveToTodo()).getByRole("button", { name: "Cancel" }),
+  );
+  expect(fake.run).not.toHaveBeenCalled();
   await user.click(
     within(await moveToTodo()).getByRole("button", { name: "Move only" }),
   );
@@ -137,7 +159,7 @@ it("treats a card dragged to another column like its menu move", async () => {
   });
   vi.useRealTimers();
 
-  const dialog = screen.getByRole("dialog", { name: "Send to agent?" });
+  const dialog = screen.getByRole("alertdialog", { name: "Send to agent?" });
   expect(fake.run).not.toHaveBeenCalled();
   await user.click(within(dialog).getByRole("button", { name: "Move only" }));
   expect(fake.run).toHaveBeenCalledWith(parked, {
@@ -297,4 +319,128 @@ it("offers to try again when a task couldn't be read", async () => {
   await user.click(screen.getByRole("button", { name: "Retry" }));
 
   expect(retry).toHaveBeenCalled();
+});
+
+it("moves focus into a task as it opens and back to its card as it closes", async () => {
+  const user = userEvent.setup({ delay: null });
+  const fake = fakeController({
+    tasks: [task(1, "Write notes"), task(2, "Fix build")],
+  });
+  renderWork(<Routed controller={fake.controller} />);
+  const card = () => screen.getByRole("button", { name: "Fix build" });
+
+  card().focus();
+  await user.keyboard("{Enter}");
+  const panel = screen.getByRole("complementary", { name: "Task" });
+  expect(panel).toHaveFocus();
+
+  await user.click(within(panel).getByRole("button", { name: "Close task" }));
+  expect(card()).toHaveFocus();
+});
+
+it("returns focus to the card from a channel's task", async () => {
+  const user = userEvent.setup({ delay: null });
+  const fake = fakeController({ tasks: [task(1, "Write notes")] });
+  renderWork(
+    <ChannelTasks
+      controller={fake.controller}
+      viewer={ME}
+      channelId={OPS}
+      onOpenThread={vi.fn()}
+    />,
+  );
+
+  await user.click(screen.getByRole("button", { name: "Write notes" }));
+  expect(screen.getByRole("region", { name: "Task" })).toHaveFocus();
+
+  await user.click(screen.getByRole("button", { name: "Back to board" }));
+  expect(screen.getByRole("button", { name: "Write notes" })).toHaveFocus();
+});
+
+it("offers the first task of an empty board, starting at its title", async () => {
+  const user = userEvent.setup({ delay: null });
+  renderPage(fakeController());
+
+  await user.click(screen.getByRole("button", { name: "Create a task" }));
+
+  const form = await screen.findByRole("dialog", { name: "New task" });
+  await vi.waitFor(() =>
+    expect(within(form).getByRole("textbox", { name: "Title" })).toHaveFocus(),
+  );
+});
+
+it("starts a new task at the channel when there is a choice", async () => {
+  const user = userEvent.setup({ delay: null });
+  renderPage(
+    fakeController({
+      channels: [
+        { id: OPS, name: "ops", writable: true },
+        { id: uuid(9), name: "dev", writable: true },
+      ],
+      tasks: [task(1, "Write notes")],
+    }),
+  );
+
+  await user.click(screen.getByRole("button", { name: "New task" }));
+
+  const form = await screen.findByRole("dialog", { name: "New task" });
+  await vi.waitFor(() =>
+    expect(
+      within(form).getByRole("combobox", { name: "Channel" }),
+    ).toHaveFocus(),
+  );
+});
+
+it("offers to load the tasks again when they couldn't load", async () => {
+  const user = userEvent.setup({ delay: null });
+  const retry = vi.fn();
+  renderPage(
+    fakeController({ status: "error", error: "Connection lost" }, { retry }),
+  );
+
+  await user.click(screen.getByRole("button", { name: "Retry" }));
+
+  expect(retry).toHaveBeenCalled();
+});
+
+it("puts the focus on the task just created", async () => {
+  const user = userEvent.setup({ delay: null });
+  renderWork(<Routed controller={fakeController().controller} />);
+
+  await user.click(screen.getByRole("button", { name: "New task" }));
+  await user.type(
+    await screen.findByRole("textbox", { name: "Title" }),
+    "Check the backup",
+  );
+  await user.click(screen.getByRole("button", { name: "Create task" }));
+
+  const panel = await screen.findByRole("complementary", { name: "Task" });
+  // The closing dialog's own focus return has happened by then.
+  await vi.waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  expect(panel).toHaveFocus();
+});
+
+it("offers a channel's first task only where one can be added", async () => {
+  const user = userEvent.setup({ delay: null });
+  const fake = fakeController();
+  renderWork(
+    <ChannelTasks
+      controller={fake.controller}
+      viewer={ME}
+      channelId={OPS}
+      onOpenThread={vi.fn()}
+    />,
+  );
+
+  await user.click(screen.getByRole("button", { name: "Create a task" }));
+  expect(await screen.findByRole("dialog", { name: "New task" })).toBeVisible();
+
+  act(() =>
+    fake.set({ channels: [{ id: OPS, name: "ops", writable: false }] }),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Create a task" }),
+  ).not.toBeInTheDocument();
 });

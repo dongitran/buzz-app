@@ -1,6 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
 import type { ReactNode } from "react";
 import { ListChecksIcon } from "../../../shared/design-system/icons/index";
+import { Button } from "../../../shared/design-system/ui/Button";
 import { EmptyState } from "../../../shared/design-system/ui/EmptyState";
 import { LoadingRegion } from "../../../shared/design-system/ui/LoadingRegion";
 import type { BoardState } from "../data/controller";
@@ -97,8 +98,37 @@ function Column({
   );
 }
 
+/** What stands in for a board with no tasks yet. */
+export function NoTasks({
+  onNew,
+  reason,
+}: {
+  /** Absent where the viewer can't add a task, which `reason` explains. */
+  onNew: (() => void) | undefined;
+  reason: string;
+}) {
+  return (
+    <div className={styles.board}>
+      <div className={styles.grow}>
+        <EmptyState
+          icon={<ListChecksIcon size={24} aria-hidden="true" />}
+          title="No tasks yet"
+          description={onNew ? undefined : reason}
+          action={onNew && <Button onClick={onNew}>Create a task</Button>}
+        />
+      </div>
+    </div>
+  );
+}
+
 /** What stands in for the board while it can't be shown. */
-export function BoardNotice({ board }: { board: BoardState }) {
+export function BoardNotice({
+  board,
+  onRetry,
+}: {
+  board: BoardState;
+  onRetry(): void;
+}) {
   if (board.status === "loading")
     return (
       <LoadingRegion pending label="Loading tasks…">
@@ -117,6 +147,7 @@ export function BoardNotice({ board }: { board: BoardState }) {
       description={
         unsupported ? "Its relay can't keep tasks yet." : board.error
       }
+      action={!unsupported && <Button onClick={onRetry}>Retry</Button>}
     />
   );
 }

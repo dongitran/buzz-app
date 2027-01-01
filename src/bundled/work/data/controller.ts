@@ -104,6 +104,8 @@ export type WorkController = Readonly<{
   /** Stable between changes, for useSyncExternalStore. */
   snapshot(): BoardState;
   subscribe(listener: () => void): () => void;
+  /** Reads the channels and tasks again after the board failed. */
+  retry(): void;
   watch(channelId: string, id: string): TaskWatch;
   threadTask(channelId: string, rootId: string): ThreadTask;
   /** Newest first. */

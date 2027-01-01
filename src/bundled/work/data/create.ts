@@ -43,6 +43,7 @@ function unsupported(): WorkController {
   return {
     snapshot: () => NO_BOARD,
     subscribe: idle,
+    retry: () => {},
     watch: () => watch,
     threadTask: () => thread,
     history: () => Promise.resolve([]),
@@ -70,6 +71,7 @@ function build(session: RelaySession): WorkController {
   return {
     snapshot: store.snapshot,
     subscribe: store.subscribe,
+    retry: store.retry,
     watch: store.watch,
     threadTask: store.threadTask,
     async history(channelId, id): Promise<readonly Revision[]> {

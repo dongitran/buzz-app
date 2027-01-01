@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -58,6 +59,33 @@ export function useThreadTask(
   );
   const snapshot = useCallback(() => thread.snapshot(), [thread]);
   return useSyncExternalStore(subscribe, snapshot);
+}
+
+/** Moves focus into a task as it opens, and back to its card as it closes. */
+export function useTaskFocus(taskId: string | undefined) {
+  const panel = useRef<HTMLElement>(null);
+  const board = useRef<HTMLDivElement>(null);
+  const shown = useRef<string>(undefined);
+  useEffect(() => {
+    const closed = shown.current;
+    shown.current = taskId;
+    // A New task dialog closing in the same change gives the focus back to its
+    // button, in a microtask queued before this one.
+    queueMicrotask(() => {
+      if (taskId) panel.current?.focus();
+      // A panel that had the focus left it on the body; anywhere else is a
+      // place the person chose.
+      else if (closed && document.activeElement === document.body)
+        cardOf(board.current, closed)?.focus();
+    });
+  }, [taskId]);
+  return { panel, board };
+}
+
+/** The card of a task on a board, else the board itself. */
+function cardOf(board: HTMLDivElement | null, taskId: string) {
+  const cards = board?.querySelectorAll<HTMLElement>("[data-task-id]") ?? [];
+  return [...cards].find((card) => card.dataset.taskId === taskId) ?? board;
 }
 
 const TICK_MS = 30_000;
