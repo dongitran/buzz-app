@@ -2124,14 +2124,16 @@ it("keeps importing the rest after one fails, and clears the failure on a retry"
 it("tells same-named agents to import apart by their last run, else their keys", async () => {
   const user = userEvent.setup();
   const { agents } = setup([]);
+  // Last year: on any day such a date is old, and is shown with its year.
+  const year = new Date().getFullYear() - 1;
   agents.portable.mockResolvedValue({
     agents: [
       ...portable,
       // Local times, so each lands on its calendar day in any time zone.
       ...[
-        new Date(2026, 6, 20, 12),
-        new Date(2026, 6, 20, 15, 30),
-        new Date(2026, 7, 2, 12),
+        new Date(year, 6, 20, 12),
+        new Date(year, 6, 20, 15, 30),
+        new Date(year, 7, 2, 12),
       ].map((started, index) => ({
         source: "development" as const,
         pubkey: String(index + 3).repeat(64),
@@ -2152,7 +2154,7 @@ it("tells same-named agents to import apart by their last run, else their keys",
   // The two that ran the same day, and the one that never ran, keep their keys.
   expect(within(list).getAllByText(/^Buzz \(Legacy\) · npub…/)).toHaveLength(3);
   expect(
-    within(list).getByText("Buzz (Legacy) · Ran on Aug 2"),
+    within(list).getByText(`Buzz (Legacy) · Ran on Aug 2, ${year}`),
   ).toBeInTheDocument();
 });
 
