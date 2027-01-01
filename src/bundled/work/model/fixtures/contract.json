@@ -1,0 +1,89 @@
+{
+  "channelId": "0a1b2c3d-0000-4000-8000-000000000001",
+  "threadRootId": "abababababababababababababababababababababababababababababababab",
+  "taskId": "7d35f71d-f086-83fc-bf80-b2e88b5564e8",
+  "agent": {
+    "name": "Helper",
+    "pubkey": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+  },
+  "requester": "fafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafa",
+  "head": {
+    "id": "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef",
+    "pubkey": "fafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafa",
+    "kind": 45010,
+    "created_at": 1798790400,
+    "tags": [
+      ["ar", "1"],
+      ["d", "7d35f71d-f086-83fc-bf80-b2e88b5564e8"],
+      ["h", "0a1b2c3d-0000-4000-8000-000000000001"],
+      ["type", "work.task"],
+      ["title", "Check the nightly backup"],
+      ["op", "update"],
+      [
+        "prev",
+        "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      ],
+      [
+        "root",
+        "abababababababababababababababababababababababababababababababab"
+      ],
+      ["status", "todo"],
+      ["priority", "high"],
+      [
+        "assignee",
+        "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+      ],
+      ["due", "2027-01-05"],
+      ["client", "example", "1"],
+      [
+        "preview",
+        "Older text",
+        "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      ],
+      [
+        "auth",
+        "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "",
+        "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      ]
+    ],
+    "content": "{\"v\":1,\"description\":\"Look at last night's backup log and say if it finished.\",\"status\":\"todo\",\"priority\":\"high\",\"due\":\"2027-01-05\",\"assignee\":{\"pubkey\":\"5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c\",\"agent\":true},\"seq\":3,\"dispatch\":{\"seq\":3,\"message\":\"1212121212121212121212121212121212121212121212121212121212121212\",\"by\":\"fafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafa\",\"at\":1798790400,\"hash\":\"b489b6cb36eb07023204e72358a279a9776431d7dd58e693b459ec1f76739e78\"},\"createdBy\":\"fafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafa\",\"createdAt\":1798790000,\"updatedAt\":1798790400,\"label\":\"kept\"}"
+  },
+  "expected": {
+    "extraTags": [["client", "example", "1"]],
+    "extraContent": { "label": "kept" }
+  },
+  "request": {
+    "input": {
+      "agentName": "Helper",
+      "channelId": "0a1b2c3d-0000-4000-8000-000000000001",
+      "taskId": "7d35f71d-f086-83fc-bf80-b2e88b5564e8",
+      "seq": 3,
+      "title": "Check the nightly backup",
+      "description": "Look at last night's backup log and say if it finished.",
+      "priority": "high",
+      "due": "2027-01-05",
+      "opening": { "kind": "new" }
+    },
+    "event": {
+      "id": "1212121212121212121212121212121212121212121212121212121212121212",
+      "pubkey": "fafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafa",
+      "kind": 9,
+      "created_at": 1798790400,
+      "tags": [
+        ["h", "0a1b2c3d-0000-4000-8000-000000000001"],
+        [
+          "e",
+          "abababababababababababababababababababababababababababababababab",
+          "",
+          "reply"
+        ],
+        [
+          "p",
+          "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+        ]
+      ],
+      "content": "@Helper **Check the nightly backup**\n\nLook at last night's backup log and say if it finished.\n\nPriority: High · Due: 2027-01-05\nTask 7d35f71d-f086-83fc-bf80-b2e88b5564e8 · seq 3\nbuzz://plugin?id=buzz.work&page=work&route.channel=0a1b2c3d-0000-4000-8000-000000000001&route.task=7d35f71d-f086-83fc-bf80-b2e88b5564e8"
+    }
+  }
+}
