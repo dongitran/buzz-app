@@ -220,9 +220,6 @@
   /* biome-ignore lint/complexity/noImportantStyles: as above. */
   stroke-width: 3px !important;
 }
-:is(.surface, .surfaceLarge) [data-lit] text {
-  text-decoration: underline;
-}
 .table tr[data-lit] td {
   background: var(--surface-message-highlight);
   box-shadow:
