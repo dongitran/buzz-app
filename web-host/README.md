@@ -33,8 +33,12 @@ A push to `master` publishes the build as the container image
 
 Serve `dist-web/` over HTTPS at the root of its own origin:
 
-- `index.html` and `buzz-sw.js` with `Cache-Control: no-cache`, so a reload gets
-  the newest build; hashed files under `assets/` may be cached forever.
+- `index.html` with `Cache-Control: no-store`, since a browser brings a tab
+  back from its cache without asking, and `buzz-sw.js` with `no-cache`; hashed
+  files under `assets/` may be cached forever.
+- Keep the files under `assets/` of older builds for a while, for the tabs that
+  still run them. When one is missing all the same and the page served is
+  another build, the tab loads that build, once (`stale-build.ts`).
 - An unknown path outside `assets/` and `__buzz-media/` answers `index.html`.
 - `__buzz-media/` is answered by the service worker; the server answers 404.
 - `__buzz-communities` is optional. See [Community directory](#community-directory).

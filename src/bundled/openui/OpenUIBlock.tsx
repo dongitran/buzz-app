@@ -107,8 +107,16 @@ function Notice({ code, reasons }: { code: string; reasons: string[] }) {
  * waiting to have confirmed. */
 function useCard() {
   const [drawn, setDrawn] = useState<{ empty: boolean; reasons: string[] }>();
+  const [broken, setBroken] = useState<string[]>([]);
   const [pending, setPending] = useState<string>();
   const card = useRef<unknown>(null);
+  // A part that breaks as it is drawn leaves nothing behind but this message.
+  const fail = useCallback((errors: { code: string; message: string }[]) => {
+    const messages = errors
+      .filter((error) => error.code === "render-error")
+      .map((error) => error.message);
+    if (messages.length) setBroken(messages);
+  }, []);
   const read = useCallback((result: ParseResult | null) => {
     if (!result) return;
     card.current = result.root;
@@ -129,13 +137,14 @@ function useCard() {
       setPending(answerText(humanFriendlyMessage, answers));
     }
   }, []);
-  return { drawn, pending, setPending, read, act };
+  return { drawn, broken, pending, setPending, read, act, fail };
 }
 
 export default function OpenUIBlock({ code, reply }: CodeBlockProps) {
-  const { drawn, pending, setPending, read, act } = useCard();
+  const { drawn, broken, pending, setPending, read, act, fail } = useCard();
   const mode = useSyncExternalStore(followColorMode, colorMode);
   if (code.length > LONGEST_BLOCK) return <Source code={code} />;
+  const reasons = [...new Set([...(drawn?.reasons ?? []), ...broken])];
   return (
     // The marker keeps the app's and the message body's base styles off the
     // card, which would otherwise repaint OpenUI's buttons.
@@ -154,6 +163,7 @@ export default function OpenUIBlock({ code, reply }: CodeBlockProps) {
             library={library}
             onAction={act}
             onParseResult={read}
+            onError={fail}
             // Nothing about a message leaves the app.
             publishObservability={false}
           />
@@ -162,9 +172,7 @@ export default function OpenUIBlock({ code, reply }: CodeBlockProps) {
       {drawn?.empty ? (
         <Source code={code} />
       ) : (
-        !!drawn?.reasons.length && (
-          <Notice code={code} reasons={drawn.reasons} />
-        )
+        !!reasons.length && <Notice code={code} reasons={reasons} />
       )}
       {pending !== undefined && reply && (
         <ReplyDialog

@@ -160,6 +160,15 @@ lost = Hologram("secret words")`);
   expect(screen.getByText(/Hologram\("secret words"\)/)).toBeInTheDocument();
 });
 
+it("says which part broke while it was drawn", () => {
+  // A step of nothing makes OpenUI's slider fail, and it vanished silently.
+  draw(`root = Card([volume])
+volume = Form("volume", Buttons([]), [FormControl("Volume", step)])
+step = Slider("level", "discrete", 0, 100, 0)`);
+  expect(screen.getByText("Part of this card couldn’t be drawn")).toBeVisible();
+  expect(screen.getByText(/Slider render failed/)).toBeInTheDocument();
+});
+
 it("shows text that isn't OpenUI as it was written", () => {
   draw("just some words");
   expect(screen.getByText("just some words")).toBeInTheDocument();
