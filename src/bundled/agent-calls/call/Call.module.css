@@ -13,8 +13,13 @@
   align-items: center;
   gap: var(--space-3);
 }
+/* The gaps of the window space its lines. Only its own: the board has text of
+ * its own. */
 .header h2,
-.header p {
+.header p,
+.captions p,
+.panel > p,
+.panel > [aria-live] > p {
   margin: 0;
 }
 .title {
