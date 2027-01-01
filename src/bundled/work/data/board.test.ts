@@ -1,0 +1,215 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { attention } from "../model/attention";
+import type { ActionResult, Task } from "../model/types";
+import { workController } from "./create";
+import { workFixture, type WorkFixture } from "./testing";
+
+const fixtures: WorkFixture[] = [];
+const stops: (() => void)[] = [];
+afterEach(() => {
+  for (const stop of stops.splice(0)) stop();
+  for (const fixture of fixtures.splice(0)) fixture.dispose();
+});
+
+async function setup() {
+  const f = await workFixture();
+  fixtures.push(f);
+  const members = { [f.bob.pubkey]: "member", [f.scout.pubkey]: "bot" };
+  const channel = f.relay.addChannel("ops", members);
+  const work = workController(f.session);
+  const add = async (title: string, channelId = channel): Promise<Task> => {
+    const result: ActionResult = await work.create({
+      channelId,
+      title,
+      description: "",
+      status: "todo",
+      priority: "none",
+      assignee: { pubkey: f.scout.pubkey, agent: true },
+    });
+    if (!result.ok) throw new Error(result.message);
+    return result.task;
+  };
+  const watchBoard = () => stops.push(work.subscribe(() => {}));
+  const ready = () =>
+    vi.waitFor(() => expect(work.snapshot().status).toBe("ready"));
+  const titles = () =>
+    work
+      .snapshot()
+      .tasks.map((task) => task.title)
+      .sort();
+  return { f, channel, work, members, add, watchBoard, ready, titles };
+}
+
+describe("the board", () => {
+  it("shows the tasks of joined stream channels and follows them", async () => {
+    const h = await setup();
+    const dm = h.f.relay.addChannel("dm", h.members, "dm");
+    const forum = h.f.relay.addChannel("forum", h.members, "forum");
+    h.watchBoard();
+    await h.ready();
+    expect(h.work.snapshot().channels.map((item) => item.id)).toEqual([
+      h.channel,
+    ]);
+    const task = await h.add("First");
+    await vi.waitFor(() => expect(h.titles()).toEqual(["First"]));
+    h.f.write(h.f.scout, task.id, { status: "in_review" });
+    await vi.waitFor(() =>
+      expect(h.work.snapshot().tasks[0]?.content.status).toBe("in_review"),
+    );
+    for (const sink of h.f.relay.sinks)
+      expect(sink.filter["#h"]).not.toContain(dm);
+    expect(h.work.snapshot().channels.map((item) => item.id)).not.toContain(
+      forum,
+    );
+  });
+
+  it("leaves out a channel the viewer may not read", async () => {
+    const h = await setup();
+    const hidden = h.f.relay.addChannel("hidden", h.members);
+    const roles = h.f.relay.channels.get(hidden)?.roles;
+    if (roles) roles[h.f.viewer.pubkey] = "writer";
+    await h.add("Visible");
+    h.watchBoard();
+    await h.ready();
+    await vi.waitFor(() => expect(h.titles()).toEqual(["Visible"]));
+    expect(h.work.snapshot().channels.map((item) => item.name)).toEqual([
+      "ops",
+    ]);
+    expect(h.f.relay.sinks.size).toBe(1);
+  });
+
+  it("keeps only open tasks when a view is too large", async () => {
+    const h = await setup();
+    const done = await h.add("Old");
+    await h.add("New");
+    h.f.write(h.f.viewer, done.id, { status: "done" });
+    h.f.relay.maxSync = 1;
+    h.watchBoard();
+    await vi.waitFor(() => expect(h.titles()).toEqual(["New"]));
+    expect(h.work.snapshot()).toMatchObject({
+      status: "ready",
+      closedOmitted: true,
+    });
+    // A single task the views leave out is read by itself.
+    const watch = h.work.watch(h.channel, done.id);
+    stops.push(watch.subscribe(() => {}));
+    await vi.waitFor(() =>
+      expect(watch.snapshot()).toMatchObject({
+        state: "live",
+        task: { title: "Old" },
+      }),
+    );
+  });
+
+  it("follows a channel joined while it is shown", async () => {
+    const h = await setup();
+    h.watchBoard();
+    await h.ready();
+    const later = h.f.relay.addChannel("later", h.members);
+    h.f.announceChannels();
+    await vi.waitFor(() =>
+      expect(h.work.snapshot().channels.map((item) => item.id)).toContain(
+        later,
+      ),
+    );
+    await h.add("There", later);
+    await vi.waitFor(() => expect(h.titles()).toEqual(["There"]));
+  });
+
+  it("says so when the session has no room for another view", async () => {
+    const h = await setup();
+    // Other features share the session's 32 views.
+    for (let open = 0; open < 32; open++)
+      h.f.session.artifacts.sync({
+        artifact: "current",
+        "#h": [crypto.randomUUID()],
+      });
+    h.watchBoard();
+    await vi.waitFor(() =>
+      expect(h.work.snapshot()).toMatchObject({
+        status: "error",
+        error: expect.stringContaining("Too many live lists"),
+      }),
+    );
+  });
+
+  it("ends every view when the last listener leaves", async () => {
+    const h = await setup();
+    const task = await h.add("One");
+    const stopBoard = h.work.subscribe(() => {});
+    const stopWatch = h.work.watch(h.channel, task.id).subscribe(() => {});
+    await h.ready();
+    expect(h.f.relay.sinks.size).toBe(1);
+    stopBoard();
+    await Promise.resolve();
+    expect(h.f.relay.sinks.size).toBe(1);
+    stopWatch();
+    await vi.waitFor(() => expect(h.f.relay.sinks.size).toBe(0));
+  });
+});
+
+describe("watching one task", () => {
+  it("serves it from the board's views, then as deleted", async () => {
+    const h = await setup();
+    const task = await h.add("Watched");
+    const watch = h.work.watch(h.channel, task.id);
+    const seen = vi.fn();
+    stops.push(watch.subscribe(seen));
+    await vi.waitFor(() =>
+      expect(watch.snapshot()).toMatchObject({ state: "live" }),
+    );
+    expect(h.f.relay.sinks.size).toBe(1);
+    await h.work.run(task, { kind: "delete" });
+    await vi.waitFor(() =>
+      expect(watch.snapshot()).toMatchObject({ state: "deleted" }),
+    );
+    expect(seen).toHaveBeenCalled();
+  });
+
+  it("says when there is no such task", async () => {
+    const h = await setup();
+    const watch = h.work.watch(h.channel, crypto.randomUUID());
+    stops.push(watch.subscribe(() => {}));
+    await vi.waitFor(() =>
+      expect(watch.snapshot()).toEqual({ state: "missing" }),
+    );
+  });
+});
+
+describe("thread activity", () => {
+  it("tells whether the agent got the answer to its question", async () => {
+    const h = await setup();
+    const answered = await h.add("Answered");
+    const missed = await h.add("Missed");
+    for (const task of [answered, missed]) {
+      h.f.write(h.f.scout, task.id, {
+        status: "blocked",
+        blockedBy: "agent",
+      });
+      const root = task.root ?? "";
+      h.f.say(h.f.scout, h.channel, "Which log?", { root, later: 1 });
+      h.f.say(h.f.bob, h.channel, "The nightly one", {
+        root,
+        later: 2,
+        mentions: task === answered ? [h.f.scout.pubkey] : [],
+      });
+    }
+    h.watchBoard();
+    await vi.waitFor(() =>
+      expect(h.work.snapshot().activity.get(missed.id)).toMatchObject({
+        unansweredAt: expect.any(Number),
+        agentRepliedAt: expect.any(Number),
+      }),
+    );
+    const { tasks, activity } = h.work.snapshot();
+    const now = Math.floor(Date.now() / 1000);
+    expect(
+      Object.fromEntries(
+        tasks.map((task) => [
+          task.title,
+          attention(task, now, activity.get(task.id)),
+        ]),
+      ),
+    ).toEqual({ Answered: undefined, Missed: "replyNotDelivered" });
+  });
+});
