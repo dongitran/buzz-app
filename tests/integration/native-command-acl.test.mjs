@@ -34,6 +34,8 @@ const windowScoped = new Map([
 // them. The desktop app never calls one, so its manifest must not declare it.
 const webOnly = new Map([
   ["community_directory", "web-host/directory/commands.ts"],
+  ["agent_call_places", "web-host/voice/commands.ts"],
+  ["agent_call_join", "web-host/voice/commands.ts"],
 ]);
 
 function* sources(directory) {

@@ -17,6 +17,7 @@ import { repoCommands } from "./relay/repo-commands";
 import { signCommands } from "./relay/sign-commands";
 import { socketCommands } from "./relay/socket-commands";
 import { uploadCommands } from "./relay/upload";
+import { voiceCommands } from "./voice/commands";
 
 /** Verifying is pure, but a large backlog must not freeze the window. */
 async function verify<T>(
@@ -47,6 +48,7 @@ export function webCommands(vault: Vault): Commands {
     ...mediaCommands(vault),
     ...pairingCommands(vault),
     ...directoryCommands(vault),
+    ...voiceCommands(vault),
     ...platformCommands,
   };
 }

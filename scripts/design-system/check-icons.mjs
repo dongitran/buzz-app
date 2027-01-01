@@ -65,6 +65,7 @@ const nonIconDependencies = new Set([
   "flexlayout-react",
   "gitdiff-parser", // Validates patch structure before rendering, not an icon library.
   "jsdom",
+  "livekit-client", // Sound of calls with an agent; loaded only when somebody calls.
   "mdast", // Type-only module supplied by @types/mdast.
   "mdast-util-from-markdown",
   "mdast-util-gfm",
