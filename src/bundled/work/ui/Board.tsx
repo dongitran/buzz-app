@@ -1,3 +1,4 @@
+import { useDroppable } from "@dnd-kit/core";
 import type { ReactNode } from "react";
 import { ListChecksIcon } from "../../../shared/design-system/icons/index";
 import { EmptyState } from "../../../shared/design-system/ui/EmptyState";
@@ -10,6 +11,7 @@ import {
   type TaskStatus,
 } from "../model/types";
 import type { TaskActions } from "./actions";
+import { BoardDrag, DraggableCard } from "./BoardDrag";
 import { byUrgency, STATUS_LABELS } from "./format";
 import type { BoardView } from "./hooks";
 import { usePeople } from "./people";
@@ -26,11 +28,17 @@ export type BoardProps = Readonly<{
 }>;
 
 export function Board({ tasks, closedOmitted, ...card }: BoardProps) {
+  const { view, actions } = card;
   const people = usePeople(
     tasks.flatMap((task) => task.content.assignee?.pubkey ?? []),
   );
+  const fixed = (task: Task) =>
+    !view.writable(task.channelId) || task.readOnly || actions.busy(task.id);
   return (
-    <div className={styles.board}>
+    <BoardDrag
+      tasks={tasks}
+      onMove={(task, status) => void actions.move(task, status)}
+    >
       {TASK_STATUSES.map((status) => {
         const column = tasks
           .filter((task) => task.content.status === status)
@@ -48,14 +56,14 @@ export function Board({ tasks, closedOmitted, ...card }: BoardProps) {
               </li>
             )}
             {column.map((task) => (
-              <li key={task.id}>
+              <DraggableCard key={task.id} id={task.id} disabled={fixed(task)}>
                 <TaskCard {...card} task={task} people={people} />
-              </li>
+              </DraggableCard>
             ))}
           </Column>
         );
       })}
-    </div>
+    </BoardDrag>
   );
 }
 
@@ -69,8 +77,15 @@ function Column({
   children: ReactNode;
 }) {
   const label = STATUS_LABELS[status];
+  const { setNodeRef, isOver } = useDroppable({ id: status });
   return (
-    <section className={styles.column} aria-label={label}>
+    <section
+      ref={setNodeRef}
+      className={styles.column}
+      aria-label={label}
+      data-status={status}
+      data-over={isOver || undefined}
+    >
       <h3 className={`${styles.columnTitle} text-label`}>
         {label}
         {count !== undefined && (

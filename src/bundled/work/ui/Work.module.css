@@ -43,6 +43,24 @@
   border-radius: var(--radius-container);
 }
 
+.column[data-over] {
+  background: var(--surface-inset);
+}
+
+.draggable[data-dragging] {
+  opacity: 0.5;
+}
+
+/* The card that follows the pointer. */
+.dragged {
+  padding: var(--space-3);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-card);
+  cursor: grabbing;
+}
+
 .columnTitle {
   display: flex;
   align-items: baseline;

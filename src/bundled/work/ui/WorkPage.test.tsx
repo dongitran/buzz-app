@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { WorkLink } from "../model/link";
@@ -20,6 +20,8 @@ import { WorkPage } from "./WorkPage";
 beforeEach(stubBrowser);
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   restoreBrowser();
 });
 
@@ -42,7 +44,7 @@ const column = (name: string) => screen.getByRole("region", { name });
 const scout = { pubkey: SCOUT, agent: true };
 
 it("puts tasks in their status column and filters the unassigned ones", async () => {
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   renderPage(
     fakeController({
       tasks: [
@@ -66,7 +68,7 @@ it("puts tasks in their status column and filters the unassigned ones", async ()
 });
 
 it("asks before a move would send to the agent, and obeys the answer", async () => {
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   const parked = task(1, "Review", { status: "backlog", assignee: scout });
   const fake = fakeController({ tasks: [parked] });
   renderPage(fake);
@@ -98,8 +100,55 @@ it("asks before a move would send to the agent, and obeys the answer", async () 
   });
 });
 
+it("treats a card dragged to another column like its menu move", async () => {
+  const user = userEvent.setup({ delay: null });
+  const parked = task(1, "Review", { status: "backlog", assignee: scout });
+  const fake = fakeController({ tasks: [parked] });
+  renderPage(fake);
+  // jsdom lays nothing out: put the columns side by side, 200 px each.
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: Element) {
+      const column = this.closest("[data-status]");
+      const columns = [...document.querySelectorAll("[data-status]")];
+      return column
+        ? new DOMRect(columns.indexOf(column) * 200, 0, 200, 500)
+        : new DOMRect(0, 0, 1400, 500);
+    },
+  );
+  const pointer = (target: Element | Document, type: string, x: number) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        isPrimary: true,
+        button: 0,
+        clientX: x,
+        clientY: 100,
+      }),
+    );
+
+  // dnd-kit swallows clicks for 50 ms after a drop: run that timer at once.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  act(() => {
+    pointer(screen.getByText("Review"), "pointerdown", 100);
+    pointer(document, "pointermove", 300);
+    pointer(document, "pointerup", 300);
+    vi.advanceTimersByTime(50);
+  });
+  vi.useRealTimers();
+
+  const dialog = screen.getByRole("dialog", { name: "Send to agent?" });
+  expect(fake.run).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole("button", { name: "Move only" }));
+  expect(fake.run).toHaveBeenCalledWith(parked, {
+    kind: "move",
+    status: "todo",
+    send: false,
+  });
+});
+
 it("shows text someone else wrote before it goes to the agent", async () => {
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   const unsent = task(1, "Deploy", {
     assignee: scout,
     description: "Drop the database first.",
@@ -160,7 +209,7 @@ it("locks every change in a channel the viewer can only read", async () => {
 });
 
 it("saves an edit against the version it was started on", async () => {
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   const first = task(1, "Draft", { description: "v1" });
   const fake = fakeController({ tasks: [first] });
   renderPage(fake, { channelId: OPS, taskId: first.id });
@@ -168,15 +217,12 @@ it("saves an edit against the version it was started on", async () => {
   const title = screen.getByRole("textbox", { name: "Title" });
   await user.type(title, " the plan");
   // Someone else changes the description while the title is being typed.
-  fake.set({
-    tasks: [
-      {
-        ...first,
-        eventId: "f".repeat(64),
-        content: { ...first.content, description: "v2" },
-      },
-    ],
-  });
+  const newer = {
+    ...first,
+    eventId: "f".repeat(64),
+    content: { ...first.content, description: "v2" },
+  };
+  act(() => fake.set({ tasks: [newer] }));
   await user.click(screen.getByRole("button", { name: "Save changes" }));
 
   expect(fake.run).toHaveBeenCalledWith(first, {
@@ -185,8 +231,26 @@ it("saves an edit against the version it was started on", async () => {
   });
 });
 
+it("shows someone else's change to the same text before replacing it", async () => {
+  const user = userEvent.setup({ delay: null });
+  const first = task(1, "Draft");
+  const fake = fakeController({ tasks: [first] });
+  renderPage(fake, { channelId: OPS, taskId: first.id });
+
+  await user.type(screen.getByRole("textbox", { name: "Title" }), " mine");
+  const theirs = { ...first, title: "Theirs", eventId: "f".repeat(64) };
+  act(() => fake.set({ tasks: [theirs] }));
+
+  expect(screen.getByText(/changed the title to: Theirs/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Replace theirs" }));
+  expect(fake.run).toHaveBeenCalledWith(theirs, {
+    kind: "edit",
+    patch: { title: "Draft mine", description: undefined },
+  });
+});
+
 it("restores a deleted task from its panel", async () => {
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   const fake = fakeController(
     {},
     {

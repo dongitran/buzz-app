@@ -58,7 +58,7 @@ it("opens the task the thread already has instead of making another", async () =
 });
 
 it("makes a task for the message's thread, filled in from the message", async () => {
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   const fake = fakeController();
   const { onOpenTask } = renderAction(fake);
 
