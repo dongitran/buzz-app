@@ -88,6 +88,8 @@ class FakeRelay {
   readonly profiles: RelayEvent[] = [];
   readonly sinks = new Set<Sink>();
   readonly published: RelayEvent[] = [];
+  /** Every filter the session has read. */
+  readonly reads: ReadFilter[] = [];
   /** Run once just before the next revision is accepted: a racing writer. */
   beforeRevision: (() => void) | undefined;
   maxSync = 4096;
@@ -175,6 +177,7 @@ class FakeRelay {
   }
 
   query(filters: readonly ReadFilter[]): RelayEvent[] {
+    this.reads.push(...filters);
     return filters.flatMap((filter) => {
       const pool =
         filter.artifact === "history"

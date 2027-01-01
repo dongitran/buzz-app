@@ -75,10 +75,11 @@ async function loadProfiles(
     PROFILE_BATCH,
     session.profiles.limit?.() ?? PROFILE_BATCH,
   );
+  // "background" does not ask again about people found to have no profile.
+  // A failed read only leaves short keys where names would be.
   for (let start = 0; start < ids.length; start += size)
-    // A failed read only leaves short keys where names would be.
     await session.profiles
-      .ensure(ids.slice(start, start + size))
+      .ensure(ids.slice(start, start + size), "background")
       .catch(() => {});
 }
 

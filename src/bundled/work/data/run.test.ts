@@ -385,6 +385,18 @@ describe("who can be given a task", () => {
     ]);
     expect(people[2]?.ownerPubkey).toBe(f.viewer.pubkey);
   });
+
+  it("asks the relay once about a member who has no profile", async () => {
+    const unnamed = "ef".repeat(32);
+    const { f, channel, work } = await setup({ [unnamed]: "member" });
+    await work.assignees(channel);
+    await work.assignees(channel);
+    const reads = f.relay.reads.filter(
+      (filter) =>
+        filter.kinds?.includes(0) && filter.authors?.includes(unnamed),
+    );
+    expect(reads).toHaveLength(1);
+  });
 });
 
 describe("who may write", () => {
