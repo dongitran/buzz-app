@@ -62,6 +62,19 @@ const matches = (event: RelayEvent, filter: ReadFilter) =>
       ),
   );
 
+/** What the relay takes in an artifact view; any other key is refused. */
+function checkView(filter: ReadFilter): void {
+  const known = ["artifact", "kinds", "limit", "offset"];
+  if (
+    Object.keys(filter).some(
+      (key) => !key.startsWith("#") && !known.includes(key),
+    )
+  )
+    throw new Error("unsupported artifact predicate");
+  if (filter.artifact !== "current" && !filter["#d"])
+    throw new Error("history and head require #d");
+}
+
 /** NIP-AR's compare-and-swap, in the relay's order. */
 function checkHead(event: RelayEvent, prior: RelayEvent | undefined): void {
   const op = tag(event, "op");
@@ -179,6 +192,7 @@ class FakeRelay {
   query(filters: readonly ReadFilter[]): RelayEvent[] {
     this.reads.push(...filters);
     return filters.flatMap((filter) => {
+      if (filter.artifact) checkView(filter);
       const pool =
         filter.artifact === "history"
           ? [...this.revisions].reverse()

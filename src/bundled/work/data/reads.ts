@@ -23,19 +23,14 @@ function isOf(event: EventData, channelId: string, id: string): boolean {
   return task.id === id && task.channelId === channelId;
 }
 
-/** `strong` reads from the relay's writer, for what a write is decided or
- * confirmed by. */
-type Freshness = Readonly<{ strong?: boolean; limit?: number }>;
-
-const consistency = (strong: boolean | undefined) =>
-  strong ? ({ consistency: "strong" } as const) : {};
-
-/** The revisions of one task, newest first; the first is its head. */
+/** The revisions of one task, newest first; the first is its head. The relay
+ * serves artifact views from its writer, so a write can be decided by this
+ * read, and it refuses `consistency` on them. */
 export async function readRevisions(
   session: RelaySession,
   channelId: string,
   id: string,
-  { strong, limit = HISTORY_LIMIT }: Freshness = {},
+  limit = HISTORY_LIMIT,
 ): Promise<readonly EventData[]> {
   const events = await read(session, {
     kinds: [TASK_KIND],
@@ -43,7 +38,6 @@ export async function readRevisions(
     "#h": [channelId],
     "#d": [id],
     limit,
-    ...consistency(strong),
   });
   return events.filter((event) => isOf(event, channelId, id));
 }
@@ -52,12 +46,8 @@ export async function readHead(
   session: RelaySession,
   channelId: string,
   id: string,
-  { strong }: Pick<Freshness, "strong"> = {},
 ): Promise<ParsedRevision | undefined> {
-  const [head] = await readRevisions(session, channelId, id, {
-    limit: 1,
-    ...(strong ? { strong } : {}),
-  });
+  const [head] = await readRevisions(session, channelId, id, 1);
   return head && parseRevision(head);
 }
 

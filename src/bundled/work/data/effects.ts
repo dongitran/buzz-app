@@ -77,7 +77,7 @@ async function writeLink(
   link: Link,
 ): Promise<Task | undefined> {
   for (let attempt = 0; attempt < LINK_ATTEMPTS; attempt++) {
-    const head = await readHead(session, channelId, id, { strong: true });
+    const head = await readHead(session, channelId, id);
     if (head?.kind !== "live" || head.task.readOnly) return undefined;
     const next = withLink(head.task, link);
     if (!next) return head.task;

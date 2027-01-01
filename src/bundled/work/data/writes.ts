@@ -45,10 +45,7 @@ async function confirm(
   channelId: string,
   id: string,
 ): Promise<Written> {
-  const newest = await readRevisions(session, channelId, id, {
-    limit: 1,
-    strong: true,
-  }).catch(() => []);
+  const newest = await readRevisions(session, channelId, id, 1).catch(() => []);
   return newest[0]?.id === event.id
     ? { status: "written", event }
     : failed(

@@ -163,7 +163,7 @@ export class WorkActions {
 
   /** The head a write is decided on. */
   private head(channelId: string, id: string) {
-    return readHead(this.session, channelId, id, { strong: true });
+    return readHead(this.session, channelId, id);
   }
 
   private async access(channelId: string): Promise<Access | Refusal> {
@@ -369,12 +369,7 @@ export class WorkActions {
     channelId: string,
     id: string,
   ): Promise<ActionResult | "retry"> {
-    const [newest, ...older] = await readRevisions(
-      this.session,
-      channelId,
-      id,
-      { strong: true },
-    );
+    const [newest, ...older] = await readRevisions(this.session, channelId, id);
     const head = newest && parseRevision(newest);
     if (!head) return fail("notFound", "This task no longer exists.");
     if (head.kind === "live") return { ok: true, task: head.task };
