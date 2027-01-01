@@ -67,3 +67,6 @@ export const isOnItsWay = (
   boards: readonly CallBoard[],
   announced: Readonly<{ rev: number }> | undefined,
 ): boolean => !!announced && (boards.at(-1)?.rev ?? 0) < announced.rev;
+
+/** What a board with nothing on it says. */
+export const NOTHING = "Nothing on the board yet";

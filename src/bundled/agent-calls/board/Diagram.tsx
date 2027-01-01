@@ -67,14 +67,18 @@ async function draw(job: Job): Promise<void> {
   }
 }
 
-export default function Diagram({
-  code,
-  rev,
-  title,
-  expanded = false,
-  onDrawn,
-}: Props) {
-  const box = useRef<HTMLDivElement>(null);
+/** Draws `code` into `box`, again whenever it changes, and says what went wrong. */
+function useDrawing(
+  box: RefObject<HTMLDivElement | null>,
+  {
+    code,
+    rev,
+    expanded,
+    onDrawn,
+  }: Omit<Props, "title" | "expanded"> & {
+    expanded: boolean;
+  },
+) {
   const mounted = useRef<Mounted>(undefined);
   const report = useRef(onDrawn);
   useLayoutEffect(() => {
@@ -108,7 +112,19 @@ export default function Diagram({
     return () => {
       live = false;
     };
-  }, [code, rev, expanded]);
+  }, [box, code, rev, expanded]);
+  return failure;
+}
+
+export default function Diagram({
+  code,
+  rev,
+  title,
+  expanded = false,
+  onDrawn,
+}: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const failure = useDrawing(box, { code, rev, expanded, onDrawn });
   return (
     <>
       <div

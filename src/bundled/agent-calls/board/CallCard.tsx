@@ -57,15 +57,7 @@ function usePeople(relay: RelayData, pubkeys: readonly string[]) {
   };
 }
 
-function Pictures({
-  people,
-}: {
-  people: readonly {
-    pubkey: string;
-    name: string;
-    picture?: string | undefined;
-  }[];
-}) {
+function Pictures({ people }: { people: readonly Person[] }) {
   return (
     <span className={styles.pictures}>
       {people.slice(0, PICTURES).map((person) => (
@@ -81,37 +73,28 @@ function Pictures({
   );
 }
 
-function Card({
-  call,
-  message,
-  canOpen,
-  open,
-  relay,
-}: Props & { call: CallPayload }) {
-  useLookAtExpiry(call);
-  const { origin } = useRelayConnection(relay);
-  const place = usePlace(origin, message.channelId);
-  const now = Math.floor(Date.now() / 1000);
-  const { going, length, people } = cardState(call, now);
-  const person = usePeople(relay, [call.agent, ...people]);
-  const agent = person(call.agent).name;
-  const there = people.map((pubkey) => ({ pubkey, ...person(pubkey) }));
-  const names = there.map((p) => p.name);
-  const since = formatItemTimestamp(call.started, { withTime: true });
-  const join = callTarget(message.channelId, true);
-  const board = boardTarget({
-    channelId: message.channelId,
-    card: message.id,
-  });
-  const sentence = cardSentence({
-    agent,
-    going,
-    since,
-    length,
-    people: names,
-  });
+type Person = Readonly<{
+  pubkey: string;
+  name: string;
+  picture?: string | undefined;
+}>;
+
+/** What the card shows. The card's name says the same to a screen reader. */
+function Summary({
+  agent,
+  going,
+  since,
+  length,
+  people,
+}: {
+  agent: string;
+  going: boolean;
+  since: string;
+  length: number | undefined;
+  people: readonly Person[];
+}) {
   return (
-    <article className={styles.card} aria-label={sentence}>
+    <>
       <span className={styles.icon} aria-hidden="true">
         {going ? <PhoneIcon size={22} /> : <PhoneEndIcon size={22} />}
       </span>
@@ -124,15 +107,73 @@ function Card({
               ? "Call ended"
               : `Ended · ${lasted(length)}`}
         </span>
-        {there.length > 0 && (
+        {people.length > 0 && (
           <span className={styles.there}>
-            <Pictures people={there} />
-            <span className={styles.names}>{listed(names)}</span>
+            <Pictures people={people} />
+            <span className={styles.names}>
+              {listed(people.map((person) => person.name))}
+            </span>
           </span>
         )}
       </div>
+    </>
+  );
+}
+
+/** What the card says now: the names, and whether the call goes on. */
+function useCard(
+  call: CallPayload,
+  { message, relay }: Pick<Props, "message" | "relay">,
+) {
+  useLookAtExpiry(call);
+  const { origin } = useRelayConnection(relay);
+  const place = usePlace(origin, message.channelId);
+  const { going, length, people } = cardState(
+    call,
+    Math.floor(Date.now() / 1000),
+  );
+  const person = usePeople(relay, [call.agent, ...people]);
+  const agent = person(call.agent).name;
+  const there = people.map((pubkey) => ({ pubkey, ...person(pubkey) }));
+  const since = formatItemTimestamp(call.started, { withTime: true });
+  const sentence = cardSentence({
+    agent,
+    going,
+    since,
+    length,
+    people: there.map((p) => p.name),
+  });
+  const mayCall = place?.agent.pubkey === call.agent;
+  return { agent, going, since, length, there, sentence, mayCall };
+}
+
+function Card({
+  call,
+  message,
+  canOpen,
+  open,
+  relay,
+}: Props & { call: CallPayload }) {
+  const { agent, going, since, length, there, sentence, mayCall } = useCard(
+    call,
+    { message, relay },
+  );
+  const join = callTarget(message.channelId, true);
+  const board = boardTarget({
+    channelId: message.channelId,
+    card: message.id,
+  });
+  return (
+    <article className={styles.card} aria-label={sentence}>
+      <Summary
+        agent={agent}
+        going={going}
+        since={since}
+        length={length}
+        people={there}
+      />
       <div className={styles.actions}>
-        {going && place?.agent.pubkey === call.agent && canOpen(join) && (
+        {going && mayCall && canOpen(join) && (
           <Button variant="subtle" size="sm" onClick={() => open(join)}>
             Join
           </Button>

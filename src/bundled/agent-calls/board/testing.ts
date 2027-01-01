@@ -132,20 +132,19 @@ export function dataMessage(
   } as ChannelMessage;
 }
 
-/** A session with one thread that a test fills, as a relay would. */
-export function fakeThread(root?: ChannelMessage) {
-  let replies: readonly ChannelMessage[] = [];
-  let status: ThreadSnapshot["status"] = "ready";
+type Filled = {
+  replies: readonly ChannelMessage[];
+  status: ThreadSnapshot["status"];
+};
+
+function fakeView(filled: Filled, root: ChannelMessage | undefined) {
   const listeners = new Set<() => void>();
-  const changed = () => {
-    for (const listener of listeners) listener();
-  };
   const counts = { opened: 0, disposed: 0, refreshed: 0 };
   const view = {
     snapshot: (): ThreadSnapshot => ({
-      status,
+      status: filled.status,
       root,
-      replies,
+      replies: filled.replies,
       error: undefined,
       canLoadMore: false,
       limited: false,
@@ -164,6 +163,16 @@ export function fakeThread(root?: ChannelMessage) {
       counts.disposed += 1;
     },
   };
+  const changed = () => {
+    for (const listener of listeners) listener();
+  };
+  return { view, counts, changed };
+}
+
+/** A session with one thread that a test fills, as a relay would. */
+export function fakeThread(root?: ChannelMessage) {
+  const filled: Filled = { replies: [], status: "ready" };
+  const { view, counts, changed } = fakeView(filled, root);
   const session = {
     thread: () => {
       counts.opened += 1;
@@ -180,11 +189,14 @@ export function fakeThread(root?: ChannelMessage) {
         { call: CALL, agent: AGENT, ...payload },
         { id },
       );
-      replies = [...replies.filter((row) => row.id !== id), message];
+      filled.replies = [
+        ...filled.replies.filter((row) => row.id !== id),
+        message,
+      ];
       changed();
     },
     fail() {
-      status = "error";
+      filled.status = "error";
       changed();
     },
   };

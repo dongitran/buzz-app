@@ -36,24 +36,31 @@ function lightTable(
   return found;
 }
 
+/** What a pointer names of what the drawing has. */
+function namedPlaces(
+  pointer: BoardPointer | undefined,
+  known: ReadonlySet<string>,
+) {
+  const target =
+    pointer?.target && known.has(pointer.target) ? pointer.target : undefined;
+  const mentioned = [...(pointer?.seen ?? []), ...(target ? [target] : [])];
+  const seen = pointer?.seen
+    ? new Set(mentioned.filter((place) => known.has(place)))
+    : undefined;
+  const names = !!pointer?.target || !!pointer?.seen?.length;
+  /** It names places, and the drawing has none of them. */
+  const elsewhere = names && !target && !seen?.size;
+  return { target, seen, elsewhere };
+}
+
 function lightDiagram(
   root: Element,
   pointer: BoardPointer | undefined,
   places: readonly string[],
 ): Element | undefined {
   const known = new Set(places);
-  const target =
-    pointer?.target && known.has(pointer.target) ? pointer.target : undefined;
-  const seen = pointer?.seen
-    ? new Set(
-        [...pointer.seen, target].filter((p): p is string =>
-          known.has(p ?? ""),
-        ),
-      )
-    : undefined;
-  const namesSomething = !!pointer?.target || !!pointer?.seen?.length;
-  if (namesSomething && !target && !seen?.size)
-    return root.querySelector("[data-lit]") ?? undefined;
+  const { target, seen, elsewhere } = namedPlaces(pointer, known);
+  if (elsewhere) return root.querySelector("[data-lit]") ?? undefined;
   const items = Array.from(root.querySelectorAll("[data-id]"));
   const pale = seen ? paleItems(items, seen, known) : new Set<Element>();
   let lit: Element | undefined;

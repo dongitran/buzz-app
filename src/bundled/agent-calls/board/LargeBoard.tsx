@@ -6,7 +6,8 @@ import { ArrowsOutIcon } from "../../../shared/design-system/icons";
 import { Button } from "../../../shared/design-system/ui/Button";
 import { Dialog } from "../../../shared/design-system/ui/Dialog";
 import { IconButton } from "../../../shared/design-system/ui/IconButton";
-import type { CallBoard } from "./boards";
+import styles from "./Board.module.css";
+import { type CallBoard, NOTHING } from "./boards";
 import { Drawing } from "./Drawing";
 
 type Props = Readonly<{
@@ -18,18 +19,48 @@ type Props = Readonly<{
   toNewest(): void;
 }>;
 
-export function LargeBoard({ board, pointer, agent, older, toNewest }: Props) {
-  const [open, setOpen] = useState(false);
-  const expand = useRef<HTMLButtonElement>(null);
+/** Whether the viewer has taken hold of the large drawing. A new `fit` draws it
+ * afresh, fitted to the window. */
+function useHold() {
   const [taken, setTaken] = useState(false);
   const [away, setAway] = useState(false);
-  // A new number draws it afresh, fitted to the window.
   const [fit, setFit] = useState(0);
   const settle = () => {
     setTaken(false);
     setAway(false);
     setFit((last) => last + 1);
   };
+  return { taken, away, fit, settle, take: () => setTaken(true), setAway };
+}
+
+/** What is in the large view: the drawing, or that there is nothing. */
+function Inside({
+  board,
+  pointer,
+  hold,
+}: {
+  board: CallBoard;
+  pointer: BoardPointer | undefined;
+  hold: ReturnType<typeof useHold>;
+}) {
+  if (!board.shown) return <p className={styles.waiting}>{NOTHING}</p>;
+  return (
+    <Drawing
+      key={hold.fit}
+      board={board}
+      pointer={pointer}
+      follow={!hold.taken}
+      expanded
+      onTaken={hold.take}
+      onAway={hold.setAway}
+    />
+  );
+}
+
+export function LargeBoard({ board, pointer, agent, older, toNewest }: Props) {
+  const [open, setOpen] = useState(false);
+  const expand = useRef<HTMLButtonElement>(null);
+  const hold = useHold();
   return (
     <>
       <IconButton
@@ -38,8 +69,10 @@ export function LargeBoard({ board, pointer, agent, older, toNewest }: Props) {
         aria-label="Expand drawing"
         title="Expand drawing"
         icon={<ArrowsOutIcon />}
+        disabled={!board.shown}
+        focusableWhenDisabled
         onClick={() => {
-          settle();
+          hold.settle();
           setOpen(true);
         }}
       />
@@ -51,12 +84,12 @@ export function LargeBoard({ board, pointer, agent, older, toNewest }: Props) {
         closeLabel="Close drawing"
         finalFocus={expand}
         leadingActions={
-          (older || (taken && away)) && (
+          (older || (hold.taken && hold.away)) && (
             <Button
               variant="subtle"
               onClick={() => {
                 toNewest();
-                settle();
+                hold.settle();
               }}
             >
               Back to {agent}
@@ -64,15 +97,7 @@ export function LargeBoard({ board, pointer, agent, older, toNewest }: Props) {
           )
         }
       >
-        <Drawing
-          key={fit}
-          board={board}
-          pointer={pointer}
-          follow={!taken}
-          expanded
-          onTaken={() => setTaken(true)}
-          onAway={setAway}
-        />
+        <Inside board={board} pointer={pointer} hold={hold} />
       </Dialog>
     </>
   );

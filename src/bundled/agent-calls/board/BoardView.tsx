@@ -8,7 +8,7 @@ import {
 import { Button } from "../../../shared/design-system/ui/Button";
 import { IconButton } from "../../../shared/design-system/ui/IconButton";
 import styles from "./Board.module.css";
-import { boardsOf, type CallBoard, historyOf } from "./boards";
+import { boardsOf, type CallBoard, historyOf, NOTHING } from "./boards";
 import { Drawing } from "./Drawing";
 import type { Drawn } from "./drawn";
 import { useAnnounced, useChoice, useReport } from "./hooks";
@@ -18,8 +18,6 @@ import type { CallThread } from "./useCallThread";
 
 type Props = Omit<BoardProps, "session" | "channelId"> &
   Readonly<{ thread: CallThread }>;
-
-const NOTHING = "Nothing on the board yet";
 
 /** Empty because the agent has cleared it: people see that, and so it is told. */
 function Cleared({
@@ -97,14 +95,52 @@ function Toolbar({
           />
         </>
       )}
-      {current.shown && (
-        <LargeBoard
+      {/* Stays through a cleared board, so that a large view stays open. */}
+      <LargeBoard
+        board={current}
+        pointer={pointer}
+        agent={agent}
+        older={current !== choice.newest}
+        toNewest={choice.backToNewest}
+      />
+    </div>
+  );
+}
+
+/** The drawing itself, and the way back to where the agent is. */
+function Stage({
+  choice,
+  current,
+  pointer,
+  agent,
+  onDrawn,
+}: {
+  choice: ReturnType<typeof useChoice>;
+  current: CallBoard;
+  pointer: Props["pointer"];
+  agent: string;
+  onDrawn(drawn: Drawn): void;
+}) {
+  return (
+    <div className={styles.stage}>
+      {current.shown ? (
+        <Drawing
           board={current}
           pointer={pointer}
-          agent={agent}
-          older={current !== choice.newest}
-          toNewest={choice.backToNewest}
+          follow={choice.follow}
+          onDrawn={onDrawn}
+          onTaken={choice.take}
+          onAway={choice.setAway}
         />
+      ) : (
+        <Cleared rev={current.rev} onDrawn={onDrawn} />
+      )}
+      {choice.back && (
+        <div className={styles.back}>
+          <Button variant="subtle" onClick={choice.backToNewest}>
+            Back to {agent}
+          </Button>
+        </div>
       )}
     </div>
   );
@@ -142,27 +178,13 @@ export function BoardView({
         pointer={pointer}
         agent={agent.name}
       />
-      <div className={styles.stage}>
-        {current.shown ? (
-          <Drawing
-            board={current}
-            pointer={pointer}
-            follow={choice.follow}
-            onDrawn={report}
-            onTaken={choice.take}
-            onAway={choice.setAway}
-          />
-        ) : (
-          <Cleared rev={current.rev} onDrawn={report} />
-        )}
-        {choice.back && (
-          <div className={styles.back}>
-            <Button variant="subtle" onClick={choice.backToNewest}>
-              Back to {agent.name}
-            </Button>
-          </div>
-        )}
-      </div>
+      <Stage
+        choice={choice}
+        current={current}
+        pointer={pointer}
+        agent={agent.name}
+        onDrawn={report}
+      />
       {current.shown && current.source && <SourceLine text={current.source} />}
     </section>
   );

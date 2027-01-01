@@ -2,10 +2,8 @@
  * what the agent talks about once the drawing is on the screen. */
 import {
   lazy,
-  type RefObject,
   Suspense,
   useCallback,
-  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -15,7 +13,7 @@ import type { BoardPointer } from "../../../features/agent-calls/contracts";
 import styles from "./Board.module.css";
 import type { CallBoard } from "./boards";
 import type { Drawn } from "./drawn";
-import { highlight } from "./highlight";
+import { type OnScreen, useHighlight, useTaken } from "./surface";
 
 const Diagram = lazy(() => import("./Diagram"));
 const OpenUIDrawing = lazy(() => import("./OpenUIDrawing"));
@@ -33,98 +31,6 @@ export type DrawingProps = Readonly<{
   /** Whether what is pointed at is out of sight of a viewer who is not followed. */
   onAway?(away: boolean): void;
 }>;
-
-/** A drawing on the screen, and how many times it has been put there. */
-type OnScreen = Drawn & Readonly<{ turn: number }>;
-
-const SCROLLING = /^(Arrow|Page)|^(Home|End| )$/;
-
-/** The pointer for the revision that is drawn. One for a later revision waits
- * for it, and the one before stays meanwhile. */
-function usePointerFor(
-  pointer: BoardPointer | undefined,
-  rev: number | undefined,
-) {
-  const [kept, setKept] = useState<BoardPointer>();
-  if (pointer ? pointer.rev === rev && pointer !== kept : kept)
-    setKept(pointer);
-  return kept && kept.rev === rev ? kept : undefined;
-}
-
-/** Whether the centre of `element` can be seen inside `within`. */
-function inSight(element: Element, within: Element): boolean {
-  const box = element.getBoundingClientRect();
-  const frame = within.getBoundingClientRect();
-  const x = box.left + box.width / 2;
-  const y = box.top + box.height / 2;
-  return (
-    x >= frame.left && x <= frame.right && y >= frame.top && y <= frame.bottom
-  );
-}
-
-function scrollTo(element: Element) {
-  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  element.scrollIntoView?.({
-    block: "nearest",
-    inline: "nearest",
-    behavior: still ? "instant" : "smooth",
-  });
-}
-
-function useHighlight(
-  surface: RefObject<HTMLDivElement | null>,
-  onScreen: OnScreen | undefined,
-  { pointer, follow, onAway }: DrawingProps,
-): BoardPointer | undefined {
-  const current = usePointerFor(pointer, onScreen?.rev);
-  const scrolled = useRef<string>(undefined);
-  useLayoutEffect(() => {
-    const root = surface.current;
-    if (!root || !onScreen) return;
-    const lit = highlight(root, current, onScreen.places);
-    if (!follow) {
-      scrolled.current = undefined;
-      onAway?.(!!lit && !inSight(lit, root));
-      return;
-    }
-    onAway?.(false);
-    // Once for each place, not again when the same drawing is drawn again.
-    const place = `${current?.rev}:${current?.target}`;
-    if (lit && place !== scrolled.current) scrollTo(lit);
-    scrolled.current = lit ? place : undefined;
-  }, [surface, onScreen, current, follow, onAway]);
-  return current;
-}
-
-/** Tells when the viewer moves a drawing that has somewhere to move. */
-function useTaken(
-  surface: RefObject<HTMLDivElement | null>,
-  expanded: boolean,
-  onTaken: (() => void) | undefined,
-) {
-  const taken = useRef(onTaken);
-  useLayoutEffect(() => {
-    taken.current = onTaken;
-  });
-  useEffect(() => {
-    const element = surface.current;
-    if (!element) return;
-    const take = (event: Event) => {
-      if (event instanceof KeyboardEvent && !SCROLLING.test(event.key)) return;
-      const movable =
-        expanded ||
-        element.scrollHeight > element.clientHeight ||
-        element.scrollWidth > element.clientWidth;
-      if (movable) taken.current?.();
-    };
-    const events = ["wheel", "touchmove", "pointerdown", "keydown"];
-    for (const name of events)
-      element.addEventListener(name, take, { passive: true });
-    return () => {
-      for (const name of events) element.removeEventListener(name, take);
-    };
-  }, [surface, expanded]);
-}
 
 /** A kind that this version cannot draw: what other apps show of it. */
 function AsText({
@@ -166,8 +72,60 @@ function Content({
   return <AsText board={board} onDrawn={onDrawn} />;
 }
 
+/** Another kind of drawing is made out of sight, and takes the place of the one
+ * before once it is there. The same kind changes where it is. */
+function Layers({
+  board,
+  target,
+  expanded,
+  onDrawn,
+}: {
+  board: CallBoard;
+  target: string | undefined;
+  expanded: boolean;
+  onDrawn(drawn: Drawn): void;
+}) {
+  const [front, setFront] = useState(board);
+  if (board.kind === front.kind && board !== front) setFront(board);
+  const latest = useRef(board);
+  useLayoutEffect(() => {
+    latest.current = board;
+  });
+  const made = useCallback(
+    (drawn: Drawn) => {
+      setFront(latest.current);
+      onDrawn(drawn);
+    },
+    [onDrawn],
+  );
+  const layers =
+    board.kind === front.kind
+      ? [{ board, done: onDrawn }]
+      : [
+          { board: front, done: onDrawn },
+          { board, done: made },
+        ];
+  return layers.map((layer, at) => (
+    // Keyed by kind, so that what was made out of sight is kept as it is.
+    <div
+      key={layer.board.kind}
+      className={at ? styles.making : undefined}
+      aria-hidden={at ? true : undefined}
+    >
+      <Suspense fallback={<p className={styles.waiting}>Drawing…</p>}>
+        <Content
+          board={layer.board}
+          expanded={expanded}
+          target={target}
+          onDrawn={layer.done}
+        />
+      </Suspense>
+    </div>
+  ));
+}
+
 export function Drawing(props: DrawingProps) {
-  const { expanded = false, onDrawn, onTaken } = props;
+  const { board, expanded = false, onDrawn, onTaken } = props;
   const surface = useRef<HTMLDivElement>(null);
   const [onScreen, setOnScreen] = useState<OnScreen>();
   const report = useRef(onDrawn);
@@ -178,8 +136,6 @@ export function Drawing(props: DrawingProps) {
     setOnScreen((last) => ({ ...next, turn: (last?.turn ?? 0) + 1 }));
     report.current?.(next);
   }, []);
-  // While the code of another kind loads, the drawing before stays.
-  const board = useDeferredValue(props.board);
   const current = useHighlight(surface, onScreen, props);
   useTaken(surface, expanded, onTaken);
   return (
@@ -187,14 +143,12 @@ export function Drawing(props: DrawingProps) {
       ref={surface}
       className={expanded ? styles.surfaceLarge : styles.surface}
     >
-      <Suspense fallback={<p className={styles.waiting}>Drawing…</p>}>
-        <Content
-          board={board}
-          expanded={expanded}
-          target={current?.target ?? undefined}
-          onDrawn={drawn}
-        />
-      </Suspense>
+      <Layers
+        board={board}
+        expanded={expanded}
+        target={current?.target ?? undefined}
+        onDrawn={drawn}
+      />
     </div>
   );
 }

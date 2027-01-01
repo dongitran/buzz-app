@@ -83,6 +83,7 @@
 /* A drawing fits into its place, and scrolls there when it is larger. */
 .surface,
 .surfaceLarge {
+  position: relative;
   overflow: auto;
   max-height: min(70vh, 40rem);
   border: 1px solid var(--border-standard);
@@ -93,6 +94,13 @@
 .surfaceLarge {
   max-height: 75vh;
   border: 0;
+}
+.making {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  left: var(--space-3);
+  visibility: hidden;
 }
 .surface figure,
 .surfaceLarge figure {
