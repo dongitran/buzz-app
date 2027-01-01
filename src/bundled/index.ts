@@ -14,6 +14,8 @@ import mermaidManifest from "./mermaid/manifest.json";
 import * as mermaid from "./mermaid";
 import openuiManifest from "./openui/manifest.json";
 import * as openui from "./openui";
+import agentCallsManifest from "./agent-calls/manifest.json";
+import * as agentCalls from "./agent-calls";
 import webhooksManifest from "./webhooks/manifest.json";
 import * as webhooks from "./webhooks";
 import chartsManifest from "./charts/manifest.json";
@@ -154,6 +156,11 @@ export const bundledPlugins: readonly BundledPlugin[] = [
   {
     manifest: { ...openuiManifest, apiVersion: 1 },
     module: openui,
+    enabledByDefault: true,
+  },
+  {
+    manifest: { ...agentCallsManifest, apiVersion: 1 },
+    module: agentCalls,
     enabledByDefault: true,
   },
   {

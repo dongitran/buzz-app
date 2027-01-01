@@ -1,0 +1,7 @@
+{
+  "id": "buzz.agent-calls",
+  "name": "Agent calls",
+  "apiVersion": 1,
+  "description": "Talk with an agent in a channel, and look at what it puts on the board.",
+  "discovery": { "category": "messaging", "tags": ["messaging"] }
+}
