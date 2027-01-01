@@ -57,6 +57,32 @@ export function changedSince(
   );
 }
 
+/**
+ * Who else last wrote the title or description the task shows now, from its
+ * revisions newest first. A restore or link copies the text, so the author is
+ * whoever introduced the value, not whoever wrote the newest revision.
+ */
+export function otherWriter(
+  revisions: readonly Task[],
+  viewer: string,
+): string | undefined {
+  const [head] = revisions;
+  if (!head) return undefined;
+  const introducedAt = (same: (task: Task) => boolean) => {
+    const end = revisions.findIndex((task) => !same(task));
+    return (end === -1 ? revisions.length : end) - 1;
+  };
+  return [
+    introducedAt((task) => task.title === head.title),
+    introducedAt(
+      (task) => task.content.description === head.content.description,
+    ),
+  ]
+    .sort((a, b) => a - b)
+    .map((index) => revisions[index]?.updatedBy)
+    .find((by) => by !== undefined && by !== viewer);
+}
+
 type Editable = Readonly<{
   title: string;
   description: string;

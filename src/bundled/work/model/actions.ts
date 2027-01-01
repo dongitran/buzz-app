@@ -35,6 +35,8 @@ export type Effects = Readonly<{
     | undefined;
   /** Leave the approval note in the thread. */
   approved?: boolean | undefined;
+  /** Note in the thread of the message a task was made from. */
+  created?: boolean | undefined;
 }>;
 
 type Write = Readonly<{
@@ -85,6 +87,15 @@ export function isWaiting(content: TaskContent): boolean {
 const stopped = ({ content }: Task) =>
   isWaiting(content) ? content.assignee?.pubkey : undefined;
 
+/** The time that entering a status records. */
+const STAMPS: Partial<
+  Record<TaskStatus, "startedAt" | "finishedAt" | "completedAt">
+> = {
+  in_progress: "startedAt",
+  in_review: "finishedAt",
+  done: "completedAt",
+};
+
 /** `content` in `status`, with the times that entering it sets or clears. */
 function withStatus(
   content: TaskContent,
@@ -92,18 +103,22 @@ function withStatus(
   now: number,
 ): TaskContent {
   if (status === content.status) return content;
-  const restarts = status === "todo" || status === "backlog";
+  const cleared =
+    status === "todo" || status === "backlog"
+      ? {
+          startedAt: undefined,
+          finishedAt: undefined,
+          completedAt: undefined,
+        }
+      : {};
+  const stamp = STAMPS[status];
   return {
     ...content,
+    ...cleared,
+    ...(stamp ? { [stamp]: now } : {}),
     status,
     // Only a person blocks a task here; agents write their own revisions.
     blockedBy: status === "blocked" ? "person" : undefined,
-    startedAt:
-      status === "in_progress" ? now : restarts ? undefined : content.startedAt,
-    finishedAt:
-      status === "in_review" ? now : restarts ? undefined : content.finishedAt,
-    completedAt:
-      status === "done" ? now : restarts ? undefined : content.completedAt,
   };
 }
 
@@ -427,12 +442,12 @@ function firstContent(
 }
 
 function firstEffects(content: TaskContent, viewer: string): Effects {
-  const { assignee } = content;
-  if (!assignee) return {};
-  if (assignee.agent) return content.seq ? { request: { kind: "new" } } : {};
-  return assignee.pubkey === viewer
-    ? {}
-    : { tell: { kind: "assigned", pubkey: assignee.pubkey } };
+  const { assignee, source } = content;
+  if (assignee?.agent && content.seq) return { request: { kind: "new" } };
+  if (assignee && !assignee.agent && assignee.pubkey !== viewer)
+    return { tell: { kind: "assigned", pubkey: assignee.pubkey } };
+  // The thread of the message hears about the task even when nothing else says so.
+  return source ? { created: true } : {};
 }
 
 /** The first revision of a new task, and what to post for it. */

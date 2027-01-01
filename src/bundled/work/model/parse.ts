@@ -111,28 +111,21 @@ export type ParsedRevision =
 const tagValue = (event: EventData, name: string) =>
   event.tags.find((tag) => tag[0] === name)?.[1];
 
+const matching = (value: string | undefined, pattern: RegExp) =>
+  value && pattern.test(value) ? value : undefined;
+
 function envelope(event: EventData) {
-  const id = tagValue(event, "d");
-  const channelId = tagValue(event, "h");
-  const op = OPS.find((value) => value === tagValue(event, "op"));
   if (
     event.kind !== TASK_KIND ||
     tagValue(event, "ar") !== "1" ||
-    tagValue(event, "type") !== TASK_TYPE ||
-    !id ||
-    !UUID.test(id) ||
-    !channelId ||
-    !UUID.test(channelId) ||
-    !op
+    tagValue(event, "type") !== TASK_TYPE
   )
     return undefined;
-  const root = tagValue(event, "root");
-  return {
-    id,
-    channelId,
-    op,
-    root: root && HEX.test(root) ? root : undefined,
-  };
+  const id = matching(tagValue(event, "d"), UUID);
+  const channelId = matching(tagValue(event, "h"), UUID);
+  const op = OPS.find((value) => value === tagValue(event, "op"));
+  if (!id || !channelId || !op) return undefined;
+  return { id, channelId, op, root: matching(tagValue(event, "root"), HEX) };
 }
 
 function jsonObject(text: string): Record<string, unknown> | undefined {
