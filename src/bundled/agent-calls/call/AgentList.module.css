@@ -1,0 +1,45 @@
+@reference "../../../shared/styles/globals.css";
+
+.list,
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+/* Words that are not in a row begin where the rows' pictures do. */
+.head {
+  padding: var(--space-2) var(--space-control-inset) var(--space-1);
+}
+.title,
+.line {
+  margin: 0;
+  padding: var(--space-1) var(--space-control-inset);
+  color: var(--text-subtle);
+}
+.line {
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  letter-spacing: var(--text-caption--letter-spacing);
+}
+.agent {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.name {
+  overflow-wrap: anywhere;
+}
+/* A name without a second line sits beside the middle of its picture, and so
+ * does what the row offers. */
+.single {
+  display: flex;
+  min-height: 2rem;
+  flex-direction: column;
+  justify-content: center;
+}
+/* A finger needs a row of 44 px. */
+@media (pointer: coarse) {
+  .single {
+    min-height: 2.25rem;
+  }
+}

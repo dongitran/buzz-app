@@ -2,17 +2,18 @@
 import { lazy, Suspense } from "react";
 import { usePanelShown } from "../../../features/panels/pane-shown";
 import type { RelaySnapshot } from "../../../features/relay/service";
-import { Avatar } from "../../../shared/design-system/ui/Avatar";
-import { Captions } from "./Captions";
 import styles from "./Call.module.css";
+import { CallHeader, type Ring } from "./CallHeader";
+import { Captions } from "./Captions";
 import { Controls } from "./Controls";
 import { Elapsed } from "./Elapsed";
 import { useFaces } from "./faces";
 import type { Agent } from "./host";
+import { pubkeyOf } from "./live";
 import { Notices } from "./Notices";
 import { People } from "./People";
 import type { Calls } from "./service";
-import { type CallState, statusOf } from "./state";
+import { atWork, type CallState, statusOf } from "./state";
 import { useLeaveFocus } from "./useLeaveFocus";
 
 const Board = lazy(() => import("../board/Board"));
@@ -25,6 +26,19 @@ type Props = {
   onLeave(): void;
 };
 
+function ringOf(state: CallState): Ring {
+  if (state.phase === "joining") return "thinking";
+  return (!state.silenced && atWork(state)) || "listening";
+}
+
+/** Who is there besides the agent, when somebody besides the person is. */
+function company(state: CallState, agent: Agent) {
+  const people = state.people.filter(
+    (person) => pubkeyOf(person.identity) !== agent.pubkey,
+  );
+  return people.some((person) => !person.you) ? people : [];
+}
+
 export function Room({ calls, state, agent, connection, onLeave }: Props) {
   const { session } = connection;
   const faces = useFaces(
@@ -34,33 +48,35 @@ export function Room({ calls, state, agent, connection, onLeave }: Props) {
   );
   const leaveRef = useLeaveFocus(state.phase, usePanelShown());
   const live = state.phase === "live";
+  const others = live ? company(state, agent) : [];
   return (
     <>
-      <header className={styles.header}>
-        <Avatar
-          shape="squircle"
-          src={faces(agent.pubkey).picture}
-          fallback={agent.name}
-          alt=""
+      <div className={styles.body}>
+        <CallHeader
+          name={agent.name}
+          picture={faces(agent.pubkey).picture}
+          status={statusOf(state)}
+          ring={ringOf(state)}
+        >
+          {live && <Elapsed since={state.since} />}
+        </CallHeader>
+        <Notices state={state} onPlay={() => void calls.play()} />
+        {others.length > 0 && <People people={others} faces={faces} />}
+        <CallBoard calls={calls} state={state} connection={connection} />
+        <Captions
+          captions={state.captions}
+          faces={faces}
+          viewer={state.where?.viewer}
         />
-        <div className={styles.title}>
-          <h2 className="text-label">{agent.name}</h2>
-          <p role="status" className="text-body text-secondary">
-            {statusOf(state)}
-          </p>
-        </div>
-        {live && <Elapsed since={state.since} />}
-      </header>
-      <Notices state={state} onPlay={() => void calls.play()} />
-      {live && <People people={state.people} faces={faces} />}
-      <CallBoard calls={calls} state={state} connection={connection} />
-      <Captions captions={state.captions} faces={faces} />
-      <Controls
-        calls={calls}
-        state={state}
-        leaveRef={leaveRef}
-        onLeave={onLeave}
-      />
+      </div>
+      <div className={styles.dock}>
+        <Controls
+          calls={calls}
+          state={state}
+          leaveRef={leaveRef}
+          onLeave={onLeave}
+        />
+      </div>
     </>
   );
 }

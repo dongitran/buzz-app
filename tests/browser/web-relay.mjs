@@ -1,12 +1,15 @@
 // A community the web app reaches directly: its HTTP surface and live socket,
 // answered in the test. The web build has no broker in between, so what a
 // journey sees here is what a deployment's page would send.
+import { schnorr } from "@noble/curves/secp256k1.js";
+import { createHash } from "node:crypto";
 import {
   finalizeEvent,
   generateSecretKey,
   getPublicKey,
   verifyEvent,
 } from "nostr-tools";
+import { bytesToHex } from "nostr-tools/utils";
 
 const now = () => Math.floor(Date.now() / 1000);
 const FILE = `/media/${"ab".repeat(32)}.txt`;
@@ -30,6 +33,15 @@ function matches(filter, event) {
         ([name, value]) => name === key.slice(1) && values.includes(value),
       ),
     );
+}
+
+/** What an agent's profile carries to prove whose it is (NIP-OA). */
+function ownerProof(owner, agent) {
+  const digest = createHash("sha256")
+    .update(`nostr:agent-auth:${agent}:`)
+    .digest();
+  const signature = schnorr.sign(new Uint8Array(digest), owner);
+  return ["auth", getPublicKey(owner), "", bytesToHex(signature)];
 }
 
 /** One open channel with `member` in it. `member` is a secret key. */
@@ -128,11 +140,12 @@ export function createWebRelay(origin, member) {
   }
 
   /** An agent of this test that writes messages with `message-data`, and edits
-   * them, as a service that holds calls does. */
-  function agent(name) {
-    const key = generateSecretKey();
+   * them, as a service that holds calls does. `owner` is the secret key of the
+   * person it belongs to, if its profile is to prove one. */
+  function agent(name, { key = generateSecretKey(), owner } = {}) {
     const pubkey = getPublicKey(key);
-    accept(sign(0, [], JSON.stringify({ name }), key));
+    const proof = owner ? [ownerProof(owner, pubkey)] : [];
+    accept(sign(0, proof, JSON.stringify({ name }), key));
     // Each change is a second after the one before: of two edits in one second
     // the app keeps either.
     let last = 0;

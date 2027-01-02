@@ -130,6 +130,7 @@ export default function Diagram({
       <div
         ref={box}
         className={styles.diagram}
+        data-diagram=""
         {...(!failure && { role: "img", "aria-label": title })}
       />
       {failure && (

@@ -86,6 +86,12 @@
   letter-spacing: var(--text-heading--letter-spacing);
   font-weight: var(--text-heading--font-weight);
 }
+.name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .stage {
   position: relative;
   min-width: 0;
@@ -104,6 +110,23 @@
 .surfaceLarge {
   max-height: 75vh;
   border: 0;
+}
+/* In the window of a call the board takes the room that is left, and the
+ * surface of the drawing is the one place that scrolls. */
+.board[data-fit="drawn"] {
+  flex: 6 1 0;
+  min-height: 14rem;
+}
+.board[data-fit="drawn"] .stage {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+.board[data-fit="drawn"] .surface {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
 }
 .making {
   position: absolute;

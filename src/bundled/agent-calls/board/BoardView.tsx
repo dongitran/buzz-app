@@ -13,11 +13,17 @@ import { Drawing } from "./Drawing";
 import type { Drawn } from "./drawn";
 import { useAnnounced, useChoice, useReport } from "./hooks";
 import { LargeBoard } from "./LargeBoard";
+import { NoBoard } from "./NoBoard";
 import { SourceLine } from "./SourceLine";
 import type { CallThread } from "./useCallThread";
 
 type Props = Omit<BoardProps, "session" | "channelId"> &
-  Readonly<{ thread: CallThread }>;
+  Readonly<{
+    thread: CallThread;
+    /** The window of a call gives the board its room, and the drawing is
+     * fitted into it. */
+    fit?: boolean | undefined;
+  }>;
 
 /** Empty because the agent has cleared it: people see that, and so it is told. */
 function Cleared({
@@ -33,39 +39,14 @@ function Cleared({
   return <p className={styles.waiting}>{NOTHING}</p>;
 }
 
-/** No board to show: still reading, unable to read, or there is none. */
-function NoBoard({
-  thread,
-  expected,
-}: {
-  thread: CallThread;
-  expected: boolean;
-}) {
-  const { snapshot, refused, refresh } = thread;
-  if (refused || snapshot?.status === "error")
-    return (
-      <div className={styles.waiting}>
-        <p role="alert">The board couldn’t be read.</p>
-        <Button variant="subtle" onClick={refresh}>
-          Try again
-        </Button>
-      </div>
-    );
-  const reading =
-    snapshot?.status !== "ready" || (snapshot.canLoadMore && !snapshot.limited);
-  return (
-    <p className={styles.waiting}>
-      {expected && reading ? "Loading the board…" : NOTHING}
-    </p>
-  );
-}
-
 function Toolbar({
   current,
   choice,
   pointer,
   agent,
+  fit,
 }: {
+  fit: boolean;
   current: CallBoard;
   choice: ReturnType<typeof useChoice>;
   pointer: Props["pointer"];
@@ -74,7 +55,9 @@ function Toolbar({
   const { previous, next, go } = choice;
   return (
     <div className={styles.toolbar}>
-      <h3 className={styles.title}>{current.title}</h3>
+      <h3 className={fit ? `${styles.name} text-label` : styles.title}>
+        {current.title}
+      </h3>
       {(previous || next) && (
         <>
           <IconButton
@@ -113,8 +96,10 @@ function Stage({
   current,
   pointer,
   agent,
+  fit,
   onDrawn,
 }: {
+  fit: boolean;
   choice: ReturnType<typeof useChoice>;
   current: CallBoard;
   pointer: Props["pointer"];
@@ -128,6 +113,7 @@ function Stage({
           board={current}
           pointer={pointer}
           follow={choice.follow}
+          fit={fit}
           onDrawn={onDrawn}
           onTaken={choice.take}
           onAway={choice.setAway}
@@ -154,6 +140,7 @@ export function BoardView({
   announced,
   pointer,
   onShown,
+  fit = false,
 }: Props) {
   const replies = thread.snapshot?.replies;
   const boards = useMemo(
@@ -164,25 +151,27 @@ export function BoardView({
   const choice = useChoice(useMemo(() => historyOf(boards), [boards]));
   const report = useReport(call, choice.newest?.rev, onShown);
   const { current } = choice;
-  if (!current)
-    return (
-      <section className={styles.board} aria-label="Board">
-        <NoBoard thread={thread} expected={!!card} />
-      </section>
-    );
+  if (!current) return <NoBoard thread={thread} expected={!!card} fit={fit} />;
+  const room = current.shown ? "drawn" : "empty";
   return (
-    <section className={styles.board} aria-label="Board">
+    <section
+      className={styles.board}
+      data-fit={fit ? room : undefined}
+      aria-label="Board"
+    >
       <Toolbar
         current={current}
         choice={choice}
         pointer={pointer}
         agent={agent.name}
+        fit={fit}
       />
       <Stage
         choice={choice}
         current={current}
         pointer={pointer}
         agent={agent.name}
+        fit={fit}
         onDrawn={report}
       />
       {current.shown && current.source && <SourceLine text={current.source} />}

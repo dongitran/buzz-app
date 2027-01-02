@@ -1,12 +1,27 @@
+@reference "../../../shared/styles/globals.css";
+
+/* The window: what is read scrolls, and the buttons of a call stay below it. */
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
   height: 100%;
+  min-height: 0;
+  color: var(--text-standard);
+}
+.body {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-3);
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-4);
-  color: var(--text-standard);
+}
+.dock {
+  flex: none;
+  border-top: 1px solid var(--border-standard);
+  padding: var(--space-3) var(--space-2)
+    max(var(--space-2), env(safe-area-inset-bottom));
 }
 .header {
   display: flex;
@@ -18,18 +33,58 @@
 .header h2,
 .header p,
 .captions p,
-.panel > p,
-.panel > [aria-live] > p {
+.body > p,
+.body > [aria-live] > p {
   margin: 0;
 }
 .title {
   min-width: 0;
   flex: 1;
+  overflow-wrap: anywhere;
+}
+.ring {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  margin: var(--space-2);
+}
+.ring[data-ring]::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--space-2));
+  border: 2px solid var(--border-standard);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.ring[data-ring="thinking"]::after {
+  border-top-color: var(--text-standard);
+}
+.ring[data-ring="speaking"]::after {
+  border-color: var(--status-online);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ring[data-ring="thinking"]::after {
+    animation: turn 1.1s linear infinite;
+  }
+  .ring[data-ring="speaking"]::after {
+    animation: beat 0.9s ease-in-out infinite;
+  }
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes beat {
+  50% {
+    transform: scale(1.14);
+    opacity: 0.4;
+  }
 }
 .people {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -38,32 +93,89 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
 }
 .face {
   display: inline-flex;
+  flex: none;
   border-radius: var(--radius-pill);
 }
 .face[data-speaking] {
   outline: 2px solid var(--status-online);
   outline-offset: 2px;
 }
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.transcript {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 8rem;
+}
 .captions {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  gap: var(--space-2);
-  min-height: 8rem;
+  gap: var(--space-3);
+  min-height: 0;
   overflow-y: auto;
 }
-.board {
-  flex: 2 1 0;
-  min-height: 0;
-  overflow: auto;
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
 }
-.board:empty {
-  display: none;
+/* The person's own words stand apart by their side and their box, not by
+ * colour alone. */
+.turn[data-own] {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-card);
+  background: var(--surface-message-own);
+}
+.latest {
+  position: absolute;
+  bottom: var(--space-2);
+  left: 50%;
+  transform: translateX(-50%);
+}
+/* The board sizes itself among the lines of the window, and takes no room
+ * while it has nothing to show. */
+.board {
+  display: contents;
 }
 .controls {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 4rem;
+}
+.control[data-apart] {
+  margin-inline-start: var(--space-4);
+}
+.circle {
+  display: inline-flex;
+  border-radius: var(--radius-pill);
+}
+.circle[data-hearing] {
+  outline: 2px solid var(--status-online);
+  outline-offset: 2px;
+}
+.actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -82,4 +194,13 @@
   border: 0;
   border-radius: var(--radius-pill);
   color: var(--text-standard);
+}
+/* A long name would push the top bar, and the page with it, past a phone. */
+.capsuleName {
+  display: inline-block;
+  max-inline-size: 28vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
 }

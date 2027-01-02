@@ -984,17 +984,26 @@ Each spoken line posts to the transcript after a second of quiet.
 ## Calls with an agent
 
 Calls need the web app, and a server that offers them. In a channel where you
-may call an agent, the header has a **Call** button with the agent's name. It
-opens the call's window and joins; allow the microphone when the browser asks.
-The window shows what the agent is doing, who is in the call and captions of
-what is said, and what the agent puts on the board.
+may call an agent, the header has a **Call an agent** button. It opens the list
+of the agents that you can call there, with yours apart from the others. A row
+says whose the agent is, whether somebody is in a call with it, or until when it
+rests; from eight agents on you can search by the name of an agent or of its
+owner. Choose an agent: its call opens in a window and you join; allow the
+microphone when the browser asks. Choosing an agent while you are in a call with
+another one leaves that call.
+
+The window shows what the agent is doing, who else is in the call, captions of
+what is said, and what the agent puts on the board. After you have scrolled up
+in the captions, **Latest** brings you back to the newest line.
 
 **Mute** turns your microphone off. **Interrupt** stops the current answer.
 **Silence** stops all of the agent's sound until you let it speak again;
 answers continue as captions. **Leave** ends your part of the call. Closing the
 window or opening another channel does not: the controls stay next to the
-search field. A call is in one tab or device at a time. The **Agent calls**
-plugin in Settings turns the feature off.
+search field, and the button in the header shows and hides the window. After a
+call, **Call again** calls the same agent, and **Call another agent** opens the
+list. A call is in one tab or device at a time. The **Agent calls** plugin in
+Settings turns the feature off.
 
 ## Workflows
 

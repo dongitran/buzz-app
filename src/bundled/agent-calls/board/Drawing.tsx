@@ -13,6 +13,7 @@ import type { BoardPointer } from "../../../features/agent-calls/contracts";
 import styles from "./Board.module.css";
 import type { CallBoard } from "./boards";
 import type { Drawn } from "./drawn";
+import { useFit } from "./fit";
 import { type OnScreen, useHighlight, useTaken } from "./surface";
 
 const Diagram = lazy(() => import("./Diagram"));
@@ -24,6 +25,8 @@ export type DrawingProps = Readonly<{
   /** Whether what is pointed at may be scrolled to. */
   follow: boolean;
   expanded?: boolean | undefined;
+  /** Whether the drawing is fitted into the place that it is given. */
+  fit?: boolean | undefined;
   /** Called after each time the drawing is put on the screen. */
   onDrawn?(drawn: Drawn): void;
   /** The viewer scrolls or zooms the drawing. */
@@ -125,7 +128,7 @@ function Layers({
 }
 
 export function Drawing(props: DrawingProps) {
-  const { board, expanded = false, onDrawn, onTaken } = props;
+  const { board, expanded = false, fit = false, onDrawn, onTaken } = props;
   const surface = useRef<HTMLDivElement>(null);
   const [onScreen, setOnScreen] = useState<OnScreen>();
   const report = useRef(onDrawn);
@@ -136,6 +139,8 @@ export function Drawing(props: DrawingProps) {
     setOnScreen((last) => ({ ...next, turn: (last?.turn ?? 0) + 1 }));
     report.current?.(next);
   }, []);
+  // Before the light, which scrolls to what it lights.
+  useFit(surface, onScreen, fit);
   const current = useHighlight(surface, onScreen, props);
   useTaken(surface, expanded, onTaken);
   return (

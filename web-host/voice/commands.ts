@@ -5,7 +5,7 @@
 import { z } from "zod";
 import type { Place } from "../../src/features/agent-calls/contracts";
 import type { Vault } from "../identity/vault";
-import { text } from "../ipc/args";
+import { INVALID_REQUEST, optionalText, text } from "../ipc/args";
 import type { Commands } from "../ipc/types";
 import { httpAuthorization } from "../relay/auth";
 
@@ -15,9 +15,11 @@ const BASE = "__buzz-voice/v1/";
 const WAIT_MS = 10_000;
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const KEY = /^[0-9a-f]{64}$/;
 const seconds = z.number().int().nonnegative();
+const pubkey = z.string().regex(KEY);
 const agent = z.object({
-  pubkey: z.string().regex(/^[0-9a-f]{64}$/),
+  pubkey,
   name: z.string().min(1).max(100),
 });
 const place: z.ZodType<Place> = z.object({
@@ -25,6 +27,9 @@ const place: z.ZodType<Place> = z.object({
   channel: z.string().regex(UUID),
   agent,
   rests_until: seconds.optional(),
+  call: z
+    .object({ started: seconds, people: z.array(pubkey).max(50) })
+    .optional(),
 });
 const PLACES = z.object({
   places: z.array(place).max(100),
@@ -93,10 +98,13 @@ async function placesFor(secret: Uint8Array) {
   }
 }
 
-async function ticketFor(secret: Uint8Array, relay: string, channel: string) {
+/** What to call: the channel, and which of its agents where it has several. */
+type Wanted = Readonly<{ relay: string; channel: string; agent?: string }>;
+
+async function ticketFor(secret: Uint8Array, wanted: Wanted) {
   let response: Response;
   try {
-    const body = JSON.stringify({ relay, channel });
+    const body = JSON.stringify(wanted);
     response = await ask(secret, "POST", "join", body);
   } catch (error) {
     const late = error instanceof DOMException && error.name === "TimeoutError";
@@ -119,7 +127,11 @@ export function voiceCommands(vault: Vault): Commands {
     agent_call_join: async (args) => {
       const relay = text(args, "relay");
       const channel = text(args, "channel");
-      return ticketFor((await vault.identity()).secret, relay, channel);
+      const agent = optionalText(args, "agent");
+      if (agent !== undefined && !KEY.test(agent))
+        throw new Error(INVALID_REQUEST);
+      const wanted = { relay, channel, ...(agent && { agent }) };
+      return ticketFor((await vault.identity()).secret, wanted);
     },
   };
 }

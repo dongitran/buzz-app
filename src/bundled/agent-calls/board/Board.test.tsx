@@ -84,9 +84,9 @@ const heading = () => screen.getByRole("heading", { level: 3 }).textContent;
 const button = (name: string) => screen.getByRole("button", { name });
 const lit = () => document.querySelector("[data-lit]")?.textContent;
 
-it("says that there is nothing, and shows a drawing once it is written", async () => {
+it("takes no room until a drawing is written", async () => {
   const board = show();
-  expect(screen.getByText("Nothing on the board yet")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Board" })).toBeNull();
   board.draw(1, drawing(1));
   expect(heading()).toBe("Page 1");
   expect(screen.getByText("What other apps show")).toBeInTheDocument();

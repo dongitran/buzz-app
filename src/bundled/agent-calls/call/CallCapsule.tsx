@@ -41,7 +41,7 @@ export function CallCapsule({ calls, focusBack, show }: Props) {
         onClick={() => show(where)}
       >
         <PhoneIcon size={16} aria-hidden="true" />
-        {name}
+        <span className={styles.capsuleName}>{name}</span>
       </Button>
       {state.phase === "live" && (
         <IconButton

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import {
   type CallPayload,
   callTarget,
-  usePlace,
+  usePlaces,
 } from "../../../features/agent-calls/contracts";
 import type { TargetOpener } from "../../../features/conversation/contracts";
 import type { ChannelMessage } from "../../../features/relay/contracts";
@@ -127,7 +127,7 @@ function useCard(
 ) {
   useLookAtExpiry(call);
   const { origin } = useRelayConnection(relay);
-  const place = usePlace(origin, message.channelId);
+  const places = usePlaces(origin, message.channelId);
   const { going, length, people } = cardState(
     call,
     Math.floor(Date.now() / 1000),
@@ -143,7 +143,7 @@ function useCard(
     length,
     people: there.map((p) => p.name),
   });
-  const mayCall = place?.agent.pubkey === call.agent;
+  const mayCall = places.some((place) => place.agent.pubkey === call.agent);
   return { agent, going, since, length, there, sentence, mayCall };
 }
 
@@ -158,7 +158,7 @@ function Card({
     call,
     { message, relay },
   );
-  const join = callTarget(message.channelId, true);
+  const join = callTarget(message.channelId, call.agent);
   const board = boardTarget({
     channelId: message.channelId,
     card: message.id,

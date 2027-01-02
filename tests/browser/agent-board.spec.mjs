@@ -39,6 +39,18 @@ const drawing = {
   content: "flowchart LR\n  A[Open the page] --> B[Sign in]",
   shown: true,
 };
+/** All of a label. Not 1: WebKit measures a hair less than all of a text in an
+ * SVG that is wholly in view. */
+const WHOLE = { ratio: 0.9 };
+/** A chart of `count` boxes below each other. */
+const steps = (count) =>
+  [
+    "flowchart TD",
+    ...Array.from(
+      { length: count - 1 },
+      (_, n) => `  S${n + 1}[Step ${n + 1}] --> S${n + 2}[Step ${n + 2}]`,
+    ),
+  ].join("\n");
 const changed = {
   ...drawing,
   rev: 2,
@@ -77,6 +89,37 @@ test.describe("The board of a call", () => {
     await expect
       .poll(() => looks(picture))
       .toMatchObject({ A: "1 1px", B: "1 1px", C: "1 1px", L_B_C_0: "1 1px" });
+  });
+
+  test("User can see the whole of a diagram, however small the window", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 520 });
+    await open(page);
+    await draw(page, { ...drawing, content: steps(5) });
+    const picture = page.getByRole("img", { name: "How to sign in" });
+    // Without being fitted, the last boxes would be below the edge.
+    await expect(picture.getByText("Step 5")).toBeInViewport(WHOLE);
+    await expect(picture.getByText("Step 1")).toBeInViewport(WHOLE);
+    // The diagram makes itself anew at another width.
+    await page.setViewportSize({ width: 360, height: 500 });
+    await expect(picture.getByText("Step 5")).toBeInViewport(WHOLE);
+  });
+
+  test("User can follow the agent on a diagram too large to fit", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 520 });
+    await open(page);
+    await draw(page, { ...drawing, content: steps(14) });
+    const last = page
+      .getByRole("img", { name: "How to sign in" })
+      .getByText("Step 14");
+    // It keeps a size that can be read, and scrolls instead.
+    await expect(last).toBeAttached();
+    await expect(last).not.toBeInViewport();
+    await point(page, { rev: 1, target: "S14", seen: ["S14"] });
+    await expect(last).toBeInViewport(WHOLE);
   });
 
   test("User can see the row and the value that the agent is talking about", async ({
