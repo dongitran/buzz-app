@@ -115,6 +115,23 @@ describe("the button in the channel", () => {
     expect(cleo).not.toHaveAccessibleDescription();
   });
 
+  it("says what each agent is good at, before whose it is", async () => {
+    const session = fakeSession({
+      names: { [MAI]: "Mai" },
+      owners: { ["2".repeat(64)]: MAI },
+      about: { ["2".repeat(64)]: "Explains step by step,\nwith drawings" },
+    });
+    header({ session, places: [place("2", "Dot")] });
+    await open();
+    expect(button("Call Dot")).toHaveAccessibleDescription(
+      "Explains step by step, with drawingsMai’s agent",
+    );
+    // The minutes of today stand beside the title.
+    expect(within(list()).getByRole("heading").parentElement).toHaveTextContent(
+      "32 minutes of calls left today.",
+    );
+  });
+
   it("says who rests and who is in a call, and offers to join that one", async () => {
     const later = Math.floor(Date.now() / 1000) + 3600;
     const { calls } = header({

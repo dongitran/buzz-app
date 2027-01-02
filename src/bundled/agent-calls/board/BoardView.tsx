@@ -1,5 +1,5 @@
 /** The region "Board": the drawing of the moment, and the way to the ones before. */
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { BoardProps } from "../../../features/agent-calls/contracts";
 import {
   CaretLeftIcon,
@@ -132,6 +132,19 @@ function Stage({
   );
 }
 
+/** Whether anything has been put on the screen yet. */
+function useFirstDrawing(report: (drawn: Drawn) => void) {
+  const [drawn, setDrawn] = useState(false);
+  const onDrawn = useCallback(
+    (next: Drawn) => {
+      setDrawn(true);
+      report(next);
+    },
+    [report],
+  );
+  return [drawn, onDrawn] as const;
+}
+
 export function BoardView({
   thread,
   call,
@@ -150,9 +163,11 @@ export function BoardView({
   useAnnounced(boards, announced, thread.refresh);
   const choice = useChoice(useMemo(() => historyOf(boards), [boards]));
   const report = useReport(call, choice.newest?.rev, onShown);
+  const [drawn, onDrawn] = useFirstDrawing(report);
   const { current } = choice;
   if (!current) return <NoBoard thread={thread} expected={!!card} fit={fit} />;
-  const room = current.shown ? "drawn" : "empty";
+  // Until the first drawing is there, no room and no frame are given to it.
+  const room = !drawn ? "making" : current.shown ? "drawn" : "empty";
   return (
     <section
       className={styles.board}
@@ -172,7 +187,7 @@ export function BoardView({
         pointer={pointer}
         agent={agent.name}
         fit={fit}
-        onDrawn={report}
+        onDrawn={onDrawn}
       />
       {current.shown && current.source && <SourceLine text={current.source} />}
     </section>

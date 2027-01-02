@@ -32,7 +32,15 @@ export function cardPreviews(relay: RelayData) {
     if (!names.every((name): name is string => !!name)) return undefined;
     const [agent = "", ...there] = names;
     const since = formatItemTimestamp(call.started, { withTime: true });
-    return cardSentence({ agent, going, since, length, people: there });
+    const { topic } = call;
+    return cardSentence({
+      agent,
+      going,
+      since,
+      length,
+      people: there,
+      topic,
+    });
   }
   return {
     /** Keeps what a card says, for the lines about it. */
