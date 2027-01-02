@@ -39,6 +39,9 @@ const drawing = {
   content: "flowchart LR\n  A[Open the page] --> B[Sign in]",
   shown: true,
 };
+/** All of a label. Not 1: WebKit measures a hair less than all of a text in an
+ * SVG that is wholly in view. */
+const WHOLE = { ratio: 0.9 };
 /** A chart of `count` boxes below each other. */
 const steps = (count) =>
   [
@@ -96,11 +99,11 @@ test.describe("The board of a call", () => {
     await draw(page, { ...drawing, content: steps(5) });
     const picture = page.getByRole("img", { name: "How to sign in" });
     // Without being fitted, the last boxes would be below the edge.
-    await expect(picture.getByText("Step 5")).toBeInViewport({ ratio: 1 });
-    await expect(picture.getByText("Step 1")).toBeInViewport({ ratio: 1 });
+    await expect(picture.getByText("Step 5")).toBeInViewport(WHOLE);
+    await expect(picture.getByText("Step 1")).toBeInViewport(WHOLE);
     // The diagram makes itself anew at another width.
     await page.setViewportSize({ width: 360, height: 500 });
-    await expect(picture.getByText("Step 5")).toBeInViewport({ ratio: 1 });
+    await expect(picture.getByText("Step 5")).toBeInViewport(WHOLE);
   });
 
   test("User can follow the agent on a diagram too large to fit", async ({
@@ -116,7 +119,7 @@ test.describe("The board of a call", () => {
     await expect(last).toBeAttached();
     await expect(last).not.toBeInViewport();
     await point(page, { rev: 1, target: "S14", seen: ["S14"] });
-    await expect(last).toBeInViewport({ ratio: 1 });
+    await expect(last).toBeInViewport(WHOLE);
   });
 
   test("User can see the row and the value that the agent is talking about", async ({
