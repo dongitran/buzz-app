@@ -5,6 +5,7 @@ import { ArrowDownIcon } from "../../../shared/design-system/icons";
 import { Button } from "../../../shared/design-system/ui/Button";
 import styles from "./Call.module.css";
 import type { Faces } from "./faces";
+import type { LeftOut } from "./leftOut";
 import { type Heard, pubkeyOf } from "./live";
 
 /** As close to the end as this still counts as reading the newest words. */
@@ -25,16 +26,42 @@ function turnsOf(captions: readonly Heard[]): Turn[] {
   return turns;
 }
 
+/** Words that the agent did not take as meant for it, with the way to ask them
+ * all the same. */
+function Left({
+  left,
+  agent,
+  onAsk,
+}: {
+  left: LeftOut;
+  agent: string;
+  onAsk(id: string): void;
+}) {
+  return (
+    <div className={styles.left}>
+      <p className="text-caption text-secondary">{left.text}</p>
+      {left.gone ? (
+        <p className="text-caption text-secondary">Too late to ask that now.</p>
+      ) : (
+        <Button size="sm" variant="ghost" onClick={() => onAsk(left.id)}>
+          Ask {agent} this
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** Keeps the newest words in view until somebody scrolls up to read. */
-function useNewest(captions: readonly Heard[]) {
+function useNewest(captions: readonly Heard[], more: unknown) {
   const box = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const [away, setAway] = useState(false);
   useLayoutEffect(() => {
     void captions;
+    void more;
     if (box.current && follow.current)
       box.current.scrollTop = box.current.scrollHeight;
-  }, [captions]);
+  }, [captions, more]);
   const onScroll = ({ currentTarget }: UIEvent<HTMLDivElement>) => {
     const { scrollHeight, scrollTop, clientHeight } = currentTarget;
     follow.current = scrollHeight - scrollTop - clientHeight < NEAR_PX;
@@ -55,13 +82,19 @@ export function Captions({
   captions,
   faces,
   viewer,
+  agent = "the agent",
+  leftOut = [],
+  onAsk,
 }: {
   captions: readonly Heard[];
   faces: Faces;
   /** Whose words are the person's own. */
   viewer: string | undefined;
+  agent?: string;
+  leftOut?: readonly LeftOut[];
+  onAsk?: (id: string) => void;
 }) {
-  const { box, away, onScroll, newest } = useNewest(captions);
+  const { box, away, onScroll, newest } = useNewest(captions, leftOut);
   return (
     <div className={styles.transcript}>
       <div
@@ -92,6 +125,10 @@ export function Captions({
             </div>
           );
         })}
+        {onAsk &&
+          leftOut.map((left) => (
+            <Left key={left.id} left={left} agent={agent} onAsk={onAsk} />
+          ))}
       </div>
       {away && (
         <div className={styles.latest}>

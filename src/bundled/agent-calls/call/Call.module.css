@@ -33,6 +33,7 @@
 .header h2,
 .header p,
 .captions p,
+.left p,
 .body > p,
 .body > [aria-live] > p {
   margin: 0;
@@ -171,9 +172,20 @@
   display: inline-flex;
   border-radius: var(--radius-pill);
 }
-.circle[data-hearing] {
-  outline: 2px solid var(--status-online);
-  outline-offset: 2px;
+/* The microphone hears the person: the ring grows with the voice, and stands
+ * still when nobody speaks. */
+.circle[data-mic="on"] {
+  box-shadow: 0 0 0 calc(var(--level, 0) * var(--space-2)) var(--status-online);
+}
+/* What was heard and not taken as meant for the agent: a whisper, on the
+ * person's side. */
+.left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+  text-align: end;
 }
 .actions {
   display: flex;

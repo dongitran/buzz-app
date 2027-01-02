@@ -6,6 +6,7 @@ import type { RelaySession } from "../../../features/relay/session";
 import examples from "./examples.json";
 import type { Answer } from "./host";
 import type { Live, Lost, Microphone, RoomListener } from "./live";
+import type { Held } from "./microphone";
 import { Calls } from "./service";
 import type { Where } from "./state";
 
@@ -33,10 +34,57 @@ const person = (identity: string, you: boolean, state?: string) => ({
   state,
 });
 
+/** A microphone that keeps nothing unless a test says that it does. */
+function fakeMicrophone() {
+  let changed: ((held: Held) => void) | undefined;
+  const media = {} as MediaStreamTrack;
+  let muted = false;
+  const microphone = {
+    track: {} as Microphone["track"],
+    record: vi.fn(),
+    keeps: vi.fn(() => 0),
+    discard: vi.fn(),
+    setMuted: vi.fn(async (next: boolean) => {
+      muted = next;
+    }),
+    watch: vi.fn((listener: (held: Held) => void) => {
+      changed = listener;
+      listener({ muted, taken: false, media });
+    }),
+    stop: vi.fn(),
+  };
+  /** What becomes of the microphone by itself. */
+  const held = (now: Partial<Held>) =>
+    changed?.({ muted, taken: false, media, ...now });
+  return { microphone, held };
+}
+
+function fakeMeter() {
+  let draw = (_level: number) => {};
+  let speech = (_speaking: boolean) => {};
+  const meter = {
+    follow: vi.fn(),
+    draw: (drawn: (level: number) => void) => {
+      draw = drawn;
+    },
+    speech: (changed: (speaking: boolean) => void) => {
+      speech = changed;
+    },
+    close: vi.fn(),
+  };
+  return {
+    meter,
+    level: (level: number) => draw(level),
+    speaks: (speaking: boolean) => speech(speaking),
+  };
+}
+
 export function fakeRoom() {
   let listener: RoomListener | undefined;
+  const { microphone, held } = fakeMicrophone();
+  const { meter, level, speaks } = fakeMeter();
   const joined = {
-    setMuted: vi.fn(async (_muted: boolean) => {}),
+    republish: vi.fn(async () => {}),
     setAudible: vi.fn((_audible: boolean) => {}),
     ask: vi.fn(
       async (_identity: string, _method: string, _payload: string) => "",
@@ -44,11 +92,15 @@ export function fakeRoom() {
     play: vi.fn(async () => {}),
     leave: vi.fn(async () => {}),
   };
-  const microphone = { track: {} as Microphone["track"], stop: vi.fn() };
   const live = {
     speaker: vi.fn(() => ({
       element: { remove: vi.fn() } as unknown as HTMLAudioElement,
     })),
+    meter: vi.fn(() => meter),
+    prepare: vi.fn(),
+    permission: vi.fn(
+      async (): Promise<PermissionState | undefined> => "prompt",
+    ),
     microphone: vi.fn(async (): Promise<Microphone> => microphone),
     connect: vi.fn(async (...args: Parameters<Live["connect"]>) => {
       listener = args[3];
@@ -59,9 +111,21 @@ export function fakeRoom() {
     live,
     joined,
     microphone,
+    meter,
+    held,
+    level,
+    speaks,
+    takenIn: () => listener?.takenIn(),
+    reconnecting: (on: boolean) => listener?.reconnecting(on),
     /** The person and the agent are in the room, the agent doing `state`, and
-     * whoever else is named. */
-    people(state = "listening", others: readonly string[] = []) {
+     * whoever else is named. The agent takes the microphone in, unless
+     * `takesIn` says otherwise. */
+    people(
+      state = "listening",
+      others: readonly string[] = [],
+      takesIn = true,
+    ) {
+      if (takesIn) listener?.takenIn();
       listener?.people([
         person(YOU, true),
         person(AGENT_IDENTITY, false, state),
@@ -71,8 +135,8 @@ export function fakeRoom() {
     report(value: unknown, from = AGENT_IDENTITY) {
       listener?.report(from, JSON.stringify(value));
     },
-    caption(segment: string, identity: string, text: string) {
-      listener?.caption({ segment, identity, text });
+    caption(segment: string, identity: string, text: string, final = true) {
+      listener?.caption({ segment, identity, text, final });
     },
     sound(identity = AGENT_IDENTITY) {
       listener?.sound(identity);
@@ -93,21 +157,27 @@ export function fakeSession({
   owners = {},
   agents = [],
   members = [],
+  about = {},
 }: {
   names?: Record<string, string>;
   owners?: Record<string, string>;
   /** Keys whose profile says that it is an agent's. */
   agents?: readonly string[];
   members?: readonly string[];
+  /** What profiles say of what somebody is good at. */
+  about?: Record<string, string>;
 } = {}): RelaySession {
   const profiles = new Map(
-    [...new Set([...Object.keys(names), ...agents])].map((pubkey) => [
-      pubkey,
-      {
-        name: names[pubkey] ?? "",
-        isAgent: agents.includes(pubkey) || undefined,
-      } as Profile,
-    ]),
+    [...new Set([...Object.keys(names), ...Object.keys(about), ...agents])].map(
+      (pubkey) => [
+        pubkey,
+        {
+          name: names[pubkey] ?? "",
+          about: about[pubkey],
+          isAgent: agents.includes(pubkey) || undefined,
+        } as Profile,
+      ],
+    ),
   );
   const list = { channels: [{ id: WHERE.channelId, members }] };
   const choices = { identities: [], archives: { status: "ready" } };

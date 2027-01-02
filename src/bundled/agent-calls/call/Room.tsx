@@ -14,7 +14,7 @@ import { Notices } from "./Notices";
 import { People } from "./People";
 import type { Calls } from "./service";
 import { atWork, type CallState, statusOf } from "./state";
-import { useLeaveFocus } from "./useLeaveFocus";
+import { useMuteFocus } from "./useMuteFocus";
 
 const Board = lazy(() => import("../board/Board"));
 
@@ -27,7 +27,7 @@ type Props = {
 };
 
 function ringOf(state: CallState): Ring {
-  if (state.phase === "joining") return "thinking";
+  if (state.phase === "joining" || !state.takenIn) return "thinking";
   return (!state.silenced && atWork(state)) || "listening";
 }
 
@@ -46,8 +46,10 @@ export function Room({ calls, state, agent, connection, onLeave }: Props) {
     agent,
     state.people.map((person) => person.identity),
   );
-  const leaveRef = useLeaveFocus(state.phase, usePanelShown());
+  const muteRef = useMuteFocus(state.phase, usePanelShown());
   const live = state.phase === "live";
+  // While the microphone is open, a screen reader says nothing by itself.
+  const quiet = (live || state.recording) && !state.muted;
   const others = live ? company(state, agent) : [];
   return (
     <>
@@ -56,24 +58,28 @@ export function Room({ calls, state, agent, connection, onLeave }: Props) {
           name={agent.name}
           picture={faces(agent.pubkey).picture}
           status={statusOf(state)}
+          quiet={quiet}
           ring={ringOf(state)}
         >
           {live && <Elapsed since={state.since} />}
         </CallHeader>
-        <Notices state={state} onPlay={() => void calls.play()} />
+        <Notices state={state} quiet={quiet} onPlay={() => void calls.play()} />
         {others.length > 0 && <People people={others} faces={faces} />}
         <CallBoard calls={calls} state={state} connection={connection} />
         <Captions
           captions={state.captions}
           faces={faces}
           viewer={state.where?.viewer}
+          agent={agent.name}
+          leftOut={state.leftOut}
+          onAsk={(id) => void calls.askAnyway(id)}
         />
       </div>
       <div className={styles.dock}>
         <Controls
           calls={calls}
           state={state}
-          leaveRef={leaveRef}
+          muteRef={muteRef}
           onLeave={onLeave}
         />
       </div>

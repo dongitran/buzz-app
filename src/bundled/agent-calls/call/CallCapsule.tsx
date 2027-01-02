@@ -43,7 +43,8 @@ export function CallCapsule({ calls, focusBack, show }: Props) {
         <PhoneIcon size={16} aria-hidden="true" />
         <span className={styles.capsuleName}>{name}</span>
       </Button>
-      {state.phase === "live" && (
+      {/* Mute works from the first moment of a call. */}
+      {isOn(state) && (
         <IconButton
           size="toolbar"
           aria-label={muted ? "Unmute" : "Mute"}

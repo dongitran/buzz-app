@@ -85,12 +85,12 @@ describe("joining", () => {
     expect(ask).not.toHaveBeenCalled();
   });
 
-  it("tries one more ticket, then says that it cannot connect", async () => {
+  it("tries three tickets, then says that it cannot connect", async () => {
     const { calls, ask, room } = fakeCalls();
     room.live.connect.mockRejectedValue(new Error("no route"));
     calls.join(WHERE);
     await settle();
-    expect(ask).toHaveBeenCalledTimes(2);
+    expect(ask).toHaveBeenCalledTimes(3);
     expect(calls.snapshot().message).toMatch(/couldn't connect/i);
   });
 
@@ -298,7 +298,7 @@ describe("the sound of the agent", () => {
 
   it("is still muted when the microphone cannot be", async () => {
     const { calls, room } = await inCall();
-    room.joined.setMuted.mockRejectedValueOnce(new Error("no"));
+    room.microphone.setMuted.mockRejectedValueOnce(new Error("no"));
     await calls.toggleMute();
     expect(calls.snapshot().muted).toBe(false);
     await calls.toggleMute();

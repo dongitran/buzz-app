@@ -8,13 +8,16 @@ const seconds = z.number().int().nonnegative();
 const rev = z.number().int().positive();
 const eventId = z.string().regex(/^[0-9a-f]{64}$/);
 const word = z.string().max(40);
-const place = z.string().max(20);
+// As long as the service makes them: a longer name would lose the whole event.
+const place = z.string().max(40);
 
 const REPORT = z.discriminatedUnion("type", [
   z.object({ type: z.literal("card"), message: eventId }),
   z.object({
     type: z.literal("activity"),
     text: z.string().max(300).nullish(),
+    // A kind that this build has no words for is shown with its text.
+    kind: word.optional(),
   }),
   z.object({
     type: z.literal("board"),
@@ -36,6 +39,12 @@ const REPORT = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("ending"), in: seconds.nullable(), why: word }),
   z.object({ type: z.literal("out"), why: word }),
+  // Words that were heard and not taken as meant for the agent.
+  z.object({
+    type: z.literal("left_out"),
+    id: z.string().max(40),
+    text: z.string().max(2000),
+  }),
 ]);
 export type Report = z.output<typeof REPORT>;
 
@@ -53,8 +62,9 @@ export function readReport(text: string): Report | undefined {
 export type Reports = Readonly<{
   /** The message that stands for the call. */
   card?: string | undefined;
-  /** What the agent does while it says nothing. */
+  /** What the agent does while it says nothing, and of which kind. */
   activity?: string | undefined;
+  kind?: string | undefined;
   /** The newest board that has been announced. */
   board?: Readonly<{ rev: number; message: string }> | undefined;
   pointer?: BoardPointer | undefined;
@@ -75,13 +85,18 @@ function troubled(
   return { ...others, [report.part]: report.until ?? null };
 }
 
-/** `out` changes nothing here: the call leaves at once. */
+/** `out` changes nothing here: the call leaves at once. Neither does
+ * `left_out`, which is about what the person said and not about the agent. */
 export function applyReport(reports: Reports, report: Report): Reports {
   switch (report.type) {
     case "card":
       return { ...reports, card: report.message };
     case "activity":
-      return { ...reports, activity: report.text ?? undefined };
+      return {
+        ...reports,
+        activity: report.text ?? undefined,
+        kind: report.text ? report.kind : undefined,
+      };
     case "board":
       // The higher `rev` counts, whatever order the reports arrive in.
       if (reports.board && reports.board.rev > report.rev) return reports;
@@ -105,6 +120,7 @@ export function applyReport(reports: Reports, report: Report): Reports {
             : { seconds: report.in, why: report.why },
       };
     case "out":
+    case "left_out":
       return reports;
   }
 }

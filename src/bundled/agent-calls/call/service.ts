@@ -5,9 +5,12 @@ import {
   placesOf,
 } from "../../../features/agent-calls/contracts";
 import { keepAwake } from "./awake";
-import { applyReport, readReport } from "./events";
+import { applyReport, NO_REPORTS, readReport } from "./events";
 import type { Agent, Answer, Ticket } from "./host";
+import { droppedWords, LEFT_MS, newest, withoutLeft } from "./leftOut";
+import type { Meter } from "./level";
 import {
+  type Heard,
   type Joined,
   type Live,
   type Lost,
@@ -17,6 +20,7 @@ import {
   type RoomListener,
   type Speaker,
 } from "./live";
+import type { Held } from "./microphone";
 import {
   agentIn,
   IDLE,
@@ -32,6 +36,13 @@ import { endingReason, microphoneWords, refusalWords } from "./words";
 const SLOW_MS = 2_500;
 /** From then on, say that nothing of the agent can be heard. */
 const SILENT_MS = 3_000;
+/** By then the agent should have taken the microphone in. */
+const TAKEN_IN_MS = 5_000;
+/** How long a word about words that are gone stays. */
+const GONE_MS = 4_000;
+const TRIES = 3;
+/** A recording with less time left than this is begun anew before a try. */
+const LEAST_KEPT_MS = 3_000;
 /** How long a ticket opens the door: what it was made at, by its deadline. */
 const TICKET_S = 120;
 const ELSEWHERE = "You joined from another tab or device.";
@@ -43,6 +54,7 @@ type Ask = (relay: string, channel: string, agent?: string) => Promise<Answer>;
 export class Calls {
   private state: CallState = IDLE;
   private readonly listeners = new Set<() => void>();
+  private readonly drawers = new Set<(level: number) => void>();
   /** Moves on whenever a call starts or ends, so that what an earlier one
    * still delivers is thrown away. */
   private attempt = 0;
@@ -52,8 +64,14 @@ export class Calls {
   private timers: ReturnType<typeof setTimeout>[] = [];
   private joined: Joined | undefined;
   private microphone: Microphone | undefined;
+  private media: MediaStreamTrack | undefined;
+  private meter: Meter | undefined;
   private speaker: Speaker | undefined;
   private allowSleep: (() => void) | undefined;
+  private online = true;
+  /** Presses of Mute that the microphone has not carried out yet. */
+  private switching = 0;
+  private readonly dropped = droppedWords();
   /** The revisions of the board that the agent has already been told about. */
   private readonly told = new Set<number>();
 
@@ -70,6 +88,13 @@ export class Calls {
     return () => this.listeners.delete(listener);
   };
 
+  /** How loud the person is, between 0 and 1, about 30 times a second while
+   * it changes. Not part of the state: nothing is to render for it. */
+  readonly onLevel = (draw: (level: number) => void): (() => void) => {
+    this.drawers.add(draw);
+    return () => this.drawers.delete(draw);
+  };
+
   private set(patch: Partial<CallState>): void {
     this.state = { ...this.state, ...patch };
     for (const listener of this.listeners) listener();
@@ -77,6 +102,16 @@ export class Calls {
 
   private later(after: number, then: () => void): void {
     this.timers.push(setTimeout(then, after));
+  }
+
+  /** Loads what a call needs, before somebody presses. */
+  prepare(): void {
+    this.live.prepare();
+  }
+
+  networkIs(online: boolean): void {
+    this.online = online;
+    this.set({ online });
   }
 
   /** Call this inside the click: the browser then lets the call be heard. A
@@ -90,9 +125,27 @@ export class Calls {
     const attempt = this.attempt;
     const speaker = this.live.speaker();
     this.speaker = speaker;
-    this.set({ ...IDLE, phase: "joining", where, step: "microphone" });
+    this.meter = this.newMeter();
+    this.set({
+      ...IDLE,
+      online: this.online,
+      phase: "joining",
+      where,
+      step: "microphone",
+    });
     this.later(SLOW_MS, () => this.set({ slow: true }));
     void this.start(attempt, where, speaker);
+  }
+
+  private newMeter(): Meter {
+    const meter = this.live.meter();
+    meter.draw((level) => {
+      for (const draw of this.drawers) draw(level);
+    });
+    meter.speech((speaking) =>
+      this.set({ talkingMuted: speaking && this.state.muted }),
+    );
+    return meter;
   }
 
   private async start(
@@ -100,9 +153,19 @@ export class Calls {
     where: Where,
     speaker: Speaker,
   ): Promise<void> {
+    const permission = this.live.permission();
+    const wanted = this.live.microphone();
+    // With permission already there, the door is asked for while the
+    // microphone opens. Not while the person reads the browser's question: a
+    // ticket opens the room of the agent.
+    const early = permission.then((state) => {
+      if (attempt !== this.attempt) return undefined;
+      if (state === "prompt") this.set({ asking: true });
+      return state === "granted" ? this.ticket(where) : undefined;
+    });
     let microphone: Microphone;
     try {
-      microphone = await this.live.microphone();
+      microphone = await wanted;
     } catch (error) {
       const reason = error instanceof Error ? error.name : "";
       if (attempt === this.attempt)
@@ -110,29 +173,59 @@ export class Calls {
       return;
     }
     if (attempt !== this.attempt) return microphone.stop();
-    this.microphone = microphone;
-    this.set({ step: "service" });
-    await this.enter(attempt, where, microphone, speaker);
+    this.hold(attempt, microphone);
+    await this.enter(attempt, where, microphone, speaker, await early);
   }
 
-  /** A ticket that is refused at the door gets one more try, with a new one. */
+  /** Takes over the microphone, and keeps what is said from now on. */
+  private hold(attempt: number, microphone: Microphone): void {
+    this.microphone = microphone;
+    // What was pressed while it opened counts.
+    if (this.state.muted) void this.switchMicrophone(true);
+    microphone.record();
+    this.set({
+      step: "service",
+      asking: false,
+      recording: microphone.keeps() > 0,
+    });
+    microphone.watch((held) => {
+      if (attempt === this.attempt) this.heldBy(held);
+    });
+  }
+
+  private heldBy({ muted, taken, media }: Held): void {
+    if (media !== this.media) {
+      this.media = media;
+      this.meter?.follow(media);
+    }
+    // Muted without being asked: the microphone is gone, and none took its
+    // place.
+    const lost = muted && !this.state.muted && !this.switching;
+    this.set({ taken, ...(lost && { muted: true, micLost: true }) });
+  }
+
+  private ticket(where: Where): Promise<Answer> {
+    return this.ask(where.relay, where.channelId, this.named).catch(
+      () => ({ ok: false, error: "offline" }) as const,
+    );
+  }
+
+  /** A ticket that is refused at the door gets another try, with a new one. */
   private async enter(
     attempt: number,
     where: Where,
     microphone: Microphone,
     speaker: Speaker,
+    early: Answer | undefined,
   ): Promise<void> {
-    for (let turn = 0; turn < 2; turn++) {
-      const answer = await this.ask(
-        where.relay,
-        where.channelId,
-        this.named,
-      ).catch(() => ({ ok: false, error: "offline" }) as const);
+    for (let turn = 0; turn < TRIES; turn++) {
+      const answer = (turn === 0 && early) || (await this.ticket(where));
       if (attempt !== this.attempt) return;
       if (!answer.ok) return this.refused(where, answer.error);
       // Nobody may end up talking with another agent than the one they called.
       if (answer.agent.pubkey !== where.agent.pubkey)
         return this.refused(where, "no_agent_here");
+      this.keep(microphone, turn);
       try {
         const joined = await this.live.connect(
           { url: answer.url, token: answer.token, agent: answer.agent.pubkey },
@@ -147,6 +240,13 @@ export class Calls {
       }
     }
     this.finish("failed", NO_CONNECTION);
+  }
+
+  /** The last try waits as long as the library does, and keeps nothing. */
+  private keep(microphone: Microphone, turn: number): void {
+    if (turn === TRIES - 1) microphone.discard();
+    else if (microphone.keeps() < LEAST_KEPT_MS) microphone.record();
+    this.set({ recording: microphone.keeps() > 0 });
   }
 
   private refused(where: Where, code: string): void {
@@ -168,6 +268,14 @@ export class Calls {
     });
     joined.setAudible(this.audible());
     this.later(SILENT_MS, () => this.set({ late: true }));
+    this.later(TAKEN_IN_MS, () => this.sendAgain(joined));
+  }
+
+  /** The agent has not taken the microphone in: say so, and try once more. */
+  private sendAgain(joined: Joined): void {
+    if (joined !== this.joined || this.state.takenIn) return;
+    this.set({ unheard: true, recording: false });
+    void joined.republish().catch(() => {});
   }
 
   private listenerFor(attempt: number, agent: Agent): RoomListener {
@@ -183,8 +291,12 @@ export class Calls {
         // Anybody in the room can send on this topic; only the agent counts.
         if (attempt === this.attempt && isAgent(identity)) this.report(text);
       },
-      caption: current((heard) =>
-        this.set({ captions: upsert(this.state.captions, heard) }),
+      caption: current((heard: Heard) => {
+        if (this.dropped.has(heard)) return;
+        this.set({ captions: upsert(this.state.captions, heard) });
+      }),
+      takenIn: current(() =>
+        this.set({ takenIn: true, unheard: false, recording: false }),
       ),
       sound: current((identity: string) => {
         if (isAgent(identity)) this.set({ heard: true });
@@ -213,6 +325,10 @@ export class Calls {
   private report(text: string): void {
     const report = readReport(text);
     if (!report) return;
+    if (report.type === "left_out") {
+      this.leftOut(report.id, report.text);
+      return;
+    }
     if (report.type !== "out") {
       this.set({ reports: applyReport(this.state.reports, report) });
       return;
@@ -221,7 +337,54 @@ export class Calls {
     this.finish(
       "over",
       banned ? "You're no longer allowed in this call." : ELSEWHERE,
+      banned,
     );
+  }
+
+  /** The words were not taken as meant for the agent: their caption goes, and
+   * with words, they can be asked for a while. */
+  private leftOut(id: string, text: string): void {
+    const { where, captions } = this.state;
+    if (!where) return;
+    const cut = withoutLeft(captions, where.viewer, where.agent.pubkey, text);
+    this.dropped.add(cut.dropped, captions, text);
+    if (!text || !id) {
+      this.set({ captions: cut.captions });
+      return;
+    }
+    const leftOut = newest(this.state.leftOut, { id, text });
+    this.set({ captions: cut.captions, leftOut });
+    this.later(LEFT_MS, () => this.forget(id));
+  }
+
+  private forget(id: string): void {
+    this.set({ leftOut: this.state.leftOut.filter((left) => left.id !== id) });
+  }
+
+  /** Asks words that were left out, and shows them as what the person said. */
+  async askAnyway(id: string): Promise<void> {
+    const left = this.state.leftOut.find((item) => item.id === id);
+    const identity = this.state.ticket?.identity;
+    if (!left || !identity) return;
+    const payload = JSON.stringify({ id });
+    const answer = await this.tell("meeting.ask_anyway", payload).catch(
+      () => undefined,
+    );
+    // Still here: the call did not change while the service answered.
+    if (identity !== this.state.ticket?.identity) return;
+    if (answer === "ok") {
+      this.forget(id);
+      const asked = { segment: `asked-${id}`, identity, text: left.text };
+      this.set({
+        captions: upsert(this.state.captions, { ...asked, final: true }),
+      });
+    } else if (answer === "gone") {
+      const leftOut = this.state.leftOut.map((item) =>
+        item.id === id ? { ...item, gone: true } : item,
+      );
+      this.set({ leftOut });
+      this.later(GONE_MS, () => this.forget(id));
+    }
   }
 
   private closed(why: Lost): void {
@@ -232,7 +395,7 @@ export class Calls {
       deleted: endingReason(because),
       lost: "The connection to the call was lost.",
     };
-    this.finish("over", words[why]);
+    this.finish("over", words[why], why !== "elsewhere");
   }
 
   leave(): void {
@@ -244,38 +407,72 @@ export class Calls {
     const owner = this.state.where?.viewer;
     if (!viewer || !owner || viewer === owner) return;
     this.release();
-    this.set(IDLE);
+    this.set({ ...IDLE, online: this.online });
   }
 
-  private finish(phase: "over" | "failed", message: string): void {
-    const { where, captions } = this.state;
-    this.release();
-    this.set({ ...IDLE, phase, where, message, captions });
+  /** `unasked`: the person did not end it, so it is said in sound as well,
+   * unless they want none. */
+  private finish(
+    phase: "over" | "failed",
+    message: string,
+    unasked = false,
+  ): void {
+    const { where, captions, silenced, ticket, reports } = this.state;
+    this.release(unasked && !silenced);
+    // The way to what came out of the call stays: its card and its boards.
+    const { card, board } = reports;
+    this.set({
+      ...IDLE,
+      online: this.online,
+      phase,
+      where,
+      message,
+      captions,
+      ticket,
+      reports: { ...NO_REPORTS, card, board },
+    });
   }
 
-  private release(): void {
+  private release(farewell = false): void {
     this.attempt++;
     for (const timer of this.timers) clearTimeout(timer);
     this.timers = [];
     this.told.clear();
+    this.dropped.clear();
     void this.joined?.leave();
     this.joined = undefined;
     this.microphone?.stop();
     this.microphone = undefined;
+    this.media = undefined;
+    this.meter?.close(farewell);
+    this.meter = undefined;
     this.speaker?.element.remove();
     this.speaker = undefined;
     this.allowSleep?.();
     this.allowSleep = undefined;
   }
 
+  /** Works from the first moment of a call: what is pressed while it connects
+   * holds for the microphone once it is there. */
   async toggleMute(): Promise<void> {
-    const joined = this.joined;
-    if (!joined) return;
+    if (!isOn(this.state)) return;
     const muted = !this.state.muted;
-    this.set({ muted });
-    await joined.setMuted(muted).catch(() => {
-      if (joined === this.joined) this.set({ muted: !muted });
-    });
+    this.set({ muted, micLost: false, talkingMuted: false });
+    await this.switchMicrophone(muted);
+  }
+
+  private async switchMicrophone(muted: boolean): Promise<void> {
+    const microphone = this.microphone;
+    if (!microphone) return;
+    this.switching++;
+    try {
+      await microphone.setMuted(muted);
+    } catch {
+      if (microphone === this.microphone)
+        this.set({ muted: !muted, micLost: !muted });
+    } finally {
+      this.switching--;
+    }
   }
 
   private audible(): boolean {
