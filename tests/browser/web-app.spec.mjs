@@ -351,8 +351,9 @@ calling.describe("A call", () => {
   calling("User can ask with words that were left out", async ({ caller }) => {
     const { agent, panel, status } = await caller();
     await expect(status).toHaveText("Bee is listening");
-    await agent.leaveOut("l1", "Is the shop open today?");
-    const words = panel.getByText("Is the shop open today?");
+    const text = "Is the shop open today?";
+    await agent.send({ type: "left_out", id: "l1", text });
+    const words = panel.getByText(text);
     await expect(words).toBeVisible();
     const ask = panel.getByRole("button", { name: "Ask Bee this" });
     await ask.click();
