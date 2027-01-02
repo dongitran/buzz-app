@@ -1,4 +1,5 @@
 {
+  "about": "Examples of every message in contract.md. Copies of this file are test data on both sides. Bee, An and Binh are made up.",
   "web": {
     "places": {
       "places": [
@@ -119,6 +120,16 @@
       "why": "stopped"
     },
     {
+      "type": "left_out",
+      "id": "l3",
+      "text": "Mai họp lúc mấy giờ ấy nhỉ"
+    },
+    {
+      "type": "corrected",
+      "who": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "text": "Scout ơi, vẽ giúp tớ luồng đăng nhập."
+    },
+    {
       "type": "out",
       "why": "elsewhere"
     },
@@ -149,6 +160,657 @@
       "rev": 1,
       "ok": false,
       "error": "Parse error on line 2"
+    }
+  ],
+  "line_from_gate": [
+    {
+      "type": "ask_member",
+      "id": "m1",
+      "channel": "6f70656e-0000-4000-8000-0000000000aa",
+      "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "type": "prepare",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "channel": "6f70656e-0000-4000-8000-0000000000aa"
+    },
+    {
+      "type": "prepare",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "channel": "6f70656e-0000-4000-8000-0000000000aa",
+      "rev": 3
+    },
+    {
+      "type": "ask_meant",
+      "id": "h1",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "text": "Mai họp lúc mấy giờ ấy nhỉ",
+      "seconds": 1.8,
+      "certain": false
+    },
+    {
+      "type": "people",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "present": [
+        {
+          "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "since": 1798790400
+        },
+        {
+          "pubkey": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "since": 1798790460,
+          "sharing": true
+        }
+      ]
+    },
+    {
+      "type": "turn",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "turn": "t1",
+      "speaker": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "text": "Vẽ giúp tớ luồng đăng nhập",
+      "again": "Vẽ giúp tớ luồng đăng nhập."
+    },
+    {
+      "type": "turn",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "turn": "t2",
+      "speaker": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "text": "Khoan đã",
+      "cut_off": "Bước đầu tiên là"
+    },
+    {
+      "type": "turn",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "turn": "t9",
+      "speaker": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "text": "Vẽ giúp tớ luồng đăng nhập",
+      "sure": true
+    },
+    {
+      "type": "stop",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "turn": "t1"
+    },
+    {
+      "type": "stop",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "turn": "t2",
+      "heard": "Đầu tiên người dùng mở trang,"
+    },
+    {
+      "type": "shown",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "rev": 1,
+      "by": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "ok": true,
+      "places": ["A", "B", "C", "D"]
+    },
+    {
+      "type": "shown",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "rev": 1,
+      "by": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "ok": false,
+      "error": "Parse error on line 2"
+    },
+    {
+      "type": "screen_is",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "on": true
+    },
+    {
+      "type": "screen_is",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "on": false,
+      "error": "This version cannot share a screen."
+    },
+    {
+      "type": "end",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "why": "everyone_left"
+    }
+  ],
+  "line_from_mind": [
+    {
+      "type": "member",
+      "id": "m1",
+      "member": true,
+      "name": "An"
+    },
+    {
+      "type": "meant",
+      "id": "h1",
+      "meant": false
+    },
+    {
+      "type": "meant",
+      "id": "h2"
+    },
+    {
+      "type": "ready",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11"
+    },
+    {
+      "type": "ready",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "sentences": ["Tớ vẽ ngay đây.", "Để tớ tìm trên web nhé."]
+    },
+    {
+      "type": "card",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "message": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "type": "say",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "turn": "t1",
+      "text": "Tớ vẽ ngay đây.",
+      "flush": true
+    },
+    {
+      "type": "activity",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "text": "Đang vẽ lên bảng"
+    },
+    {
+      "type": "activity",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11"
+    },
+    {
+      "type": "activity",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "text": "Đang vẽ lên bảng",
+      "kind": "drawing"
+    },
+    {
+      "type": "show",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "rev": 1,
+      "message": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "kind": "mermaid",
+      "title": "Luồng đăng nhập"
+    },
+    {
+      "type": "say",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "turn": "t1",
+      "text": "Xong rồi. "
+    },
+    {
+      "type": "say",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "turn": "t1",
+      "text": "Đầu tiên người dùng mở trang, ",
+      "mark": {
+        "rev": 1,
+        "target": "A"
+      }
+    },
+    {
+      "type": "say",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "turn": "t1",
+      "text": "rồi trang hỏi đã có tài khoản chưa.",
+      "mark": {
+        "rev": 1,
+        "target": "B"
+      }
+    },
+    {
+      "type": "say",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "turn": "t1",
+      "text": "Tớ vẽ ngay đây.",
+      "flush": true,
+      "filler": true
+    },
+    {
+      "type": "done",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "turn": "t1",
+      "spent": {
+        "input": 1200,
+        "output": 310,
+        "cache_read": 18000,
+        "cache_write": 900
+      }
+    },
+    {
+      "type": "done",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "turn": "t2"
+    },
+    {
+      "type": "corrected",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "turn": "t1",
+      "text": "Scout ơi, vẽ giúp tớ luồng đăng nhập."
+    },
+    {
+      "type": "show",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "rev": 2,
+      "message": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "kind": "mermaid",
+      "title": "Luồng đăng nhập",
+      "shown": false
+    },
+    {
+      "type": "screen",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "on": true,
+      "title": "Example Domain"
+    },
+    {
+      "type": "trouble",
+      "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+      "part": "record"
+    },
+    {
+      "type": "trouble",
+      "part": "mind",
+      "until": 1798799400
+    },
+    {
+      "type": "trouble",
+      "part": "mind",
+      "over": true
+    }
+  ],
+  "record": [
+    {
+      "ask": {
+        "id": "1",
+        "do": "member",
+        "channel": "6f70656e-0000-4000-8000-0000000000aa",
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "answer": {
+        "id": "1",
+        "ok": true,
+        "member": true,
+        "name": "An"
+      }
+    },
+    {
+      "ask": {
+        "id": "2",
+        "do": "post",
+        "channel": "6f70656e-0000-4000-8000-0000000000aa",
+        "text": "📞 Đang gọi: An, Bee",
+        "data": {
+          "schema": "voice-call",
+          "version": "1",
+          "payload": {
+            "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+            "agent": "1111111111111111111111111111111111111111111111111111111111111111",
+            "state": "live",
+            "started": 1798790400,
+            "expires": 1798790700,
+            "people": [
+              {
+                "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "from": 1798790400
+              },
+              {
+                "pubkey": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "from": 1798790460,
+                "until": 1798790700
+              }
+            ]
+          }
+        }
+      },
+      "answer": {
+        "id": "2",
+        "ok": true,
+        "message": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    },
+    {
+      "ask": {
+        "id": "3",
+        "do": "post",
+        "channel": "6f70656e-0000-4000-8000-0000000000aa",
+        "thread": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "text": "**Luồng đăng nhập**\n\n```mermaid\nflowchart LR\n  A[Mở trang] --> B{Có tài khoản?}\n  B -->|Có| C[Đăng nhập]\n  B -->|Chưa| D[Đăng ký]\n```",
+        "data": {
+          "schema": "voice-board",
+          "version": "1",
+          "payload": {
+            "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+            "agent": "1111111111111111111111111111111111111111111111111111111111111111",
+            "rev": 1,
+            "kind": "mermaid",
+            "title": "Luồng đăng nhập",
+            "content": "flowchart LR\n  A[Mở trang] --> B{Có tài khoản?}\n  B -->|Có| C[Đăng nhập]\n  B -->|Chưa| D[Đăng ký]",
+            "shown": true
+          }
+        }
+      },
+      "answer": {
+        "id": "3",
+        "ok": true,
+        "message": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      }
+    },
+    {
+      "ask": {
+        "id": "4",
+        "do": "post",
+        "channel": "6f70656e-0000-4000-8000-0000000000aa",
+        "thread": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "text": "📝 Lời thoại\n\n**An** 14:00 · Vẽ giúp tớ luồng đăng nhập",
+        "data": {
+          "schema": "voice-transcript",
+          "version": "1",
+          "payload": {
+            "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+            "agent": "1111111111111111111111111111111111111111111111111111111111111111",
+            "part": 1
+          }
+        }
+      },
+      "answer": {
+        "id": "4",
+        "ok": true,
+        "message": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      }
+    },
+    {
+      "ask": {
+        "id": "5",
+        "do": "edit",
+        "channel": "6f70656e-0000-4000-8000-0000000000aa",
+        "message": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "text": "📞 Cuộc gọi đã kết thúc · 12 phút · An, Binh",
+        "data": {
+          "schema": "voice-call",
+          "version": "1",
+          "payload": {
+            "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+            "agent": "1111111111111111111111111111111111111111111111111111111111111111",
+            "state": "ended",
+            "started": 1798790400,
+            "expires": 1798790700,
+            "people": [
+              {
+                "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "from": 1798790400,
+                "until": 1798791120
+              },
+              {
+                "pubkey": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "from": 1798790460,
+                "until": 1798790700
+              }
+            ],
+            "ended": 1798791120,
+            "transcript": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        }
+      },
+      "answer": {
+        "id": "5",
+        "ok": true,
+        "message": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    },
+    {
+      "ask": {
+        "id": "6",
+        "do": "live",
+        "channel": "6f70656e-0000-4000-8000-0000000000aa"
+      },
+      "answer": {
+        "id": "6",
+        "ok": true,
+        "cards": [
+          {
+            "message": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "data": {
+              "schema": "voice-call",
+              "version": "1",
+              "payload": {
+                "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+                "agent": "1111111111111111111111111111111111111111111111111111111111111111",
+                "state": "live",
+                "started": 1798790400,
+                "expires": 1798790700,
+                "people": [
+                  {
+                    "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "from": 1798790400
+                  },
+                  {
+                    "pubkey": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                    "from": 1798790460,
+                    "until": 1798790700
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "ask": {
+        "id": "7",
+        "do": "post",
+        "channel": "00000000-0000-4000-8000-000000000000",
+        "text": "x"
+      },
+      "answer": {
+        "id": "7",
+        "ok": false,
+        "why": "This channel is not the one of the calls"
+      }
+    },
+    {
+      "ask": {
+        "id": "8",
+        "do": "picture",
+        "channel": "6f70656e-0000-4000-8000-0000000000aa",
+        "thread": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "text": "**Example Domain**\n\nhttps://example.org/",
+        "data": {
+          "schema": "voice-board",
+          "version": "1",
+          "payload": {
+            "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+            "agent": "1111111111111111111111111111111111111111111111111111111111111111",
+            "rev": 6,
+            "kind": "picture",
+            "title": "Example Domain",
+            "content": "",
+            "shown": true,
+            "source": "https://example.org/"
+          }
+        },
+        "jpeg": "/9j/4AAQSkZJRgABAQAAAQABAAD/2Q=="
+      },
+      "answer": {
+        "id": "8",
+        "ok": true,
+        "message": "9999999999999999999999999999999999999999999999999999999999999999"
+      }
+    }
+  ],
+  "messages": [
+    {
+      "schema": "voice-call",
+      "version": "1",
+      "payload": {
+        "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+        "agent": "1111111111111111111111111111111111111111111111111111111111111111",
+        "state": "live",
+        "started": 1798790400,
+        "expires": 1798790700,
+        "people": [
+          {
+            "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "from": 1798790400
+          },
+          {
+            "pubkey": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "from": 1798790460,
+            "until": 1798790700
+          }
+        ]
+      }
+    },
+    {
+      "schema": "voice-call",
+      "version": "1",
+      "payload": {
+        "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+        "agent": "1111111111111111111111111111111111111111111111111111111111111111",
+        "state": "ended",
+        "started": 1798790400,
+        "expires": 1798790700,
+        "people": [
+          {
+            "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "from": 1798790400,
+            "until": 1798791120
+          },
+          {
+            "pubkey": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "from": 1798790460,
+            "until": 1798790700
+          }
+        ],
+        "ended": 1798791120,
+        "transcript": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      }
+    },
+    {
+      "schema": "voice-board",
+      "version": "1",
+      "payload": {
+        "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+        "agent": "1111111111111111111111111111111111111111111111111111111111111111",
+        "rev": 1,
+        "kind": "mermaid",
+        "title": "Luồng đăng nhập",
+        "content": "flowchart LR\n  A[Mở trang] --> B{Có tài khoản?}\n  B -->|Có| C[Đăng nhập]\n  B -->|Chưa| D[Đăng ký]",
+        "shown": true
+      }
+    },
+    {
+      "schema": "voice-board",
+      "version": "1",
+      "payload": {
+        "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+        "agent": "1111111111111111111111111111111111111111111111111111111111111111",
+        "rev": 2,
+        "kind": "openui",
+        "title": "Giá ba gói",
+        "content": "root = Stack([card])\ncard = Card([header, table])\nheader = CardHeader(\"Giá ba gói\")\ntable = Table([c0, c1])\nc0 = Col(\"Gói\", [\"Cơ bản\", \"Nâng cao\"], \"string\")\nc1 = Col(\"Giá mỗi tháng\", [100000, 250000], \"number\")",
+        "shown": true,
+        "source": "Trang giá của example.org, 2027-01-01"
+      }
+    },
+    {
+      "schema": "voice-board",
+      "version": "1",
+      "payload": {
+        "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+        "agent": "1111111111111111111111111111111111111111111111111111111111111111",
+        "rev": 3,
+        "kind": "openui",
+        "title": "Giá ba gói",
+        "content": "root = Stack([card])\ncard = Card([header, table])\nheader = CardHeader(\"Giá ba gói\")\ntable = Table([c0, c1])\nc0 = Col(\"Gói\", [\"Cơ bản\", \"Nâng cao\"], \"string\")\nc1 = Col(\"Giá mỗi tháng\", [100000, 250000], \"number\")",
+        "shown": false
+      }
+    },
+    {
+      "schema": "voice-board",
+      "version": "1",
+      "payload": {
+        "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+        "agent": "1111111111111111111111111111111111111111111111111111111111111111",
+        "rev": 4,
+        "kind": "sheet",
+        "title": "doanh-thu.xlsx",
+        "content": "{\"columns\":[\"A\",\"B\"],\"rows\":[{\"n\":1,\"cells\":[{\"t\":\"Tháng\",\"b\":1},{\"t\":\"Doanh thu\",\"b\":1}]},{\"n\":2,\"cells\":[{\"t\":\"Tháng 11\"},{\"t\":\"1.250.000\",\"r\":1}]}],\"merged\":[]}",
+        "shown": true,
+        "file": {
+          "name": "doanh-thu.xlsx",
+          "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "view": {
+          "sheet": "Tháng 11",
+          "range": "A1:B2"
+        }
+      }
+    },
+    {
+      "schema": "voice-board",
+      "version": "1",
+      "payload": {
+        "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+        "agent": "1111111111111111111111111111111111111111111111111111111111111111",
+        "rev": 5,
+        "kind": "screen",
+        "title": "Example Domain",
+        "content": "https://example.org/",
+        "shown": true
+      }
+    },
+    {
+      "schema": "voice-board",
+      "version": "1",
+      "payload": {
+        "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+        "agent": "1111111111111111111111111111111111111111111111111111111111111111",
+        "rev": 6,
+        "kind": "picture",
+        "title": "Example Domain",
+        "content": "https://relay.example.org/media/ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.jpg",
+        "shown": true,
+        "source": "https://example.org/"
+      }
+    },
+    {
+      "schema": "voice-transcript",
+      "version": "1",
+      "payload": {
+        "call": "0a1b2c3d-0000-4000-8000-00000000ca11",
+        "agent": "1111111111111111111111111111111111111111111111111111111111111111",
+        "part": 1
+      }
+    }
+  ],
+  "signed": [
+    {
+      "now": 1798790400,
+      "origin": "https://chat.example.org",
+      "method": "GET",
+      "path": "/__buzz-voice/v1/places",
+      "body": "",
+      "header": "Nostr eyJraW5kIjoyNzIzNSwiY3JlYXRlZF9hdCI6MTc5ODc5MDQwMCwidGFncyI6W1sidSIsImh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZy9fX2J1enotdm9pY2UvdjEvcGxhY2VzIl0sWyJtZXRob2QiLCJHRVQiXSxbIm5vbmNlIiwiMDAxMTIyMzM0NDU1NjY3Nzg4OTlhYWJiY2NkZGVlZmYiXV0sImNvbnRlbnQiOiIiLCJwdWJrZXkiOiJiN2MxOGYwMGZmYjg2ZGFmNmRlMDEyM2NlNDk4ZmZlZDgwOWUzMGQ5NmQzMTQwYTJjZTg2YzkzMTRkOWE4MTJmIiwiaWQiOiJkYmNmMGM4N2UyNDAzMjczNmRiNDk3OWIyZWNkNDE1MzFkMjYyYWMyODIyN2NjNDFlMTYxMDMwNGE4ZDg5NjBkIiwic2lnIjoiOWUzNjM2ODUwOGNmMzlmYmE2MGRlNDYyZTdlNjA5MDNkOTM5MDVjMWZmNjFmMDE0NjNhNjE3MGQ0ZWY3YzdjODU5ZTZhOTBhZWY3YjY1YTkxODUxNDgzYWI4MmJhNTFlMjY0MDA1ZWM2NDAwOTFiNjVkNzg0YWM4MzNjM2Q5MGUifQ==",
+      "pubkey": "b7c18f00ffb86daf6de0123ce498ffed809e30d96d3140a2ce86c9314d9a812f"
+    },
+    {
+      "now": 1798790400,
+      "origin": "https://chat.example.org",
+      "method": "POST",
+      "path": "/__buzz-voice/v1/join",
+      "body": "{\"relay\":\"https://relay.example.org\",\"channel\":\"6f70656e-0000-4000-8000-0000000000aa\"}",
+      "header": "Nostr eyJraW5kIjoyNzIzNSwiY3JlYXRlZF9hdCI6MTc5ODc5MDQwMCwidGFncyI6W1sidSIsImh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZy9fX2J1enotdm9pY2UvdjEvam9pbiJdLFsibWV0aG9kIiwiUE9TVCJdLFsicGF5bG9hZCIsIjA2ZmY0MjNmNDJkNzE0Mzk4MjczZTdkZmZkNDAzYjQ2MDY2YjYzNjMxYWI4ZWU5MjM4ZmE5MGZmNzE0NTYwNDgiXSxbIm5vbmNlIiwiMDAxMTIyMzM0NDU1NjY3Nzg4OTlhYWJiY2NkZGVlZmYiXV0sImNvbnRlbnQiOiIiLCJwdWJrZXkiOiJiN2MxOGYwMGZmYjg2ZGFmNmRlMDEyM2NlNDk4ZmZlZDgwOWUzMGQ5NmQzMTQwYTJjZTg2YzkzMTRkOWE4MTJmIiwiaWQiOiIxODUwNjkyODM2YTdhYzcwNjRhMmYwZWE1NjQyNWY5ZjM2YjlkYmRhYjVmYmMxYjQ4ZjU4NmMyNmUyMDNkZGE0Iiwic2lnIjoiNTY1ZGQzOGY5Y2I1YWI5MzBiOTM1ZDM0ZjllMDRmYTQzMDVmODkwYWI4Y2I5OTI0M2NjYjE4OWI0OWI1MDU1NjBmNDVlMzIxMTJkNzE5ZmM5YTcwODM1OWRjYjQzNjcyNWUyODg1YmFjNmIzOTkyNTljZTRjZGNkZjQ5NjRiYTQifQ==",
+      "pubkey": "b7c18f00ffb86daf6de0123ce498ffed809e30d96d3140a2ce86c9314d9a812f"
+    },
+    {
+      "now": 1798790400,
+      "origin": "https://chat.example.org",
+      "method": "GET",
+      "path": "/__buzz-voice/v1/places",
+      "body": "",
+      "header": "Nostr eyJraW5kIjoyNzIzNSwiY3JlYXRlZF9hdCI6MTc5ODc5MDQwMCwidGFncyI6W1sidSIsImh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZy9fX2J1enotdm9pY2UvdjEvcGxhY2VzIl0sWyJtZXRob2QiLCJHRVQiXSxbIm5vbmNlIiwiMDAxMTIyMzM0NDU1NjY3Nzg4OTlhYWJiY2NkZGVlZmYiXV0sImNvbnRlbnQiOiJUaeG6v25nIFZp4buHdCwgXCJk4bqldSBuaMOheVwiIHbDoCBcXCBcbiB4deG7kW5nIGTDsm5nIiwicHVia2V5IjoiYjdjMThmMDBmZmI4NmRhZjZkZTAxMjNjZTQ5OGZmZWQ4MDllMzBkOTZkMzE0MGEyY2U4NmM5MzE0ZDlhODEyZiIsImlkIjoiYjQ3ZTRmNjM2NGI5YmEyNDlkZDk4MWVhODM5MjU3MmIzOGI1YTdmY2EyMjdiMjZkMmEyNTI3YTEyYmQ0MTAxMSIsInNpZyI6IjM5MjdkN2ZjMzBmMTU0NjBiOWNmZmRmODRkODU4ZGY3Y2JlODVmNzc1YTZlNDViMjNjYmNlNmJjYjUzYjk4ZTM3NjdmYTJhMzVlYThhZmUyMWI3YTBlYjFiZWNhNDE1MmFlZjA4ZWYxNTcxOWU2YjI0YjdlNDdiYTFjZWY4ZDk0In0=",
+      "pubkey": "b7c18f00ffb86daf6de0123ce498ffed809e30d96d3140a2ce86c9314d9a812f"
     }
   ]
 }
