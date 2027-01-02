@@ -18,8 +18,9 @@ write their cards for: cards and layout, text and markdown, tables, bar, line, a
 forms and buttons. They follow the app's light or dark mode and font. The language's variables and functions work, such
 as a `Select` that filters a `Table`.
 
-A block that names an unknown component says which part it could not draw and keeps its source a click away. HTML and
-data queries are not drawn.
+A block that names an unknown component, or has a part that breaks as it is drawn, says which part it could not draw
+and keeps its source a click away. A card that cannot be shown at all, such as when the code that draws cards does not
+arrive, says so and offers a reload. HTML and data queries are not drawn.
 
 **Pictures are never loaded.** Anyone in a channel can post a block, and loading a picture from their address would tell
 them who read it. `Image` components show their description, markdown pictures become links, and background pictures are
