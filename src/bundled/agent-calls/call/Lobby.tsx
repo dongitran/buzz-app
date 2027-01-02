@@ -171,10 +171,10 @@ export function Lobby(props: Props) {
         </p>
       ))}
       <Actions {...props} place={place} />
-      {ended && <CameOut {...props} />}
       {minutes !== undefined && (ended || minutes === 0) && (
         <p className="text-caption text-secondary">{minutesWords(minutes)}</p>
       )}
+      {ended && <CameOut {...props} />}
       {captions.length > 0 && (
         <Captions
           captions={captions}

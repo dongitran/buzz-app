@@ -112,6 +112,7 @@ async function startAgent(browser, url, room, identity) {
   await page.evaluate(beAgent, { url, ticket: token(identity, room, true) });
   const inRoom = (work, argument) => page.evaluate(work, argument);
   return {
+    page,
     /** How many bytes of what was said before the connection have arrived. */
     early: () => inRoom(() => window.agent.heard.early),
     asked: () => inRoom(() => window.agent.heard.asked),
@@ -173,5 +174,5 @@ export async function serveCalls(
       },
     });
   });
-  return { agent, answer: () => answer() };
+  return { agent, call: room.split(":")[2], answer: () => answer() };
 }

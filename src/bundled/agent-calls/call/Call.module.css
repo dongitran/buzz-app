@@ -113,9 +113,13 @@
 .transcript {
   position: relative;
   display: flex;
-  flex: 1 1 0;
+  flex: 2 1 0;
   flex-direction: column;
   min-height: 6rem;
+}
+/* Words that were left out must not push the conversation out of sight. */
+.transcript:has(.left) {
+  min-height: 7rem;
 }
 .captions {
   display: flex;
@@ -181,9 +185,10 @@
  * person's side. */
 .left {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-1);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
   overflow-wrap: anywhere;
   text-align: end;
 }
