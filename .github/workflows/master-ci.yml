@@ -115,6 +115,14 @@ jobs:
           path: dist-web
           if-no-files-found: error
           retention-days: 7
+      # The journeys in a call talk to a LiveKit on the runner.
+      - name: LiveKit for the journeys
+        if: hashFiles('vite.web.config.ts') != ''
+        run: |
+          curl -fsSL -o livekit.tar.gz https://github.com/livekit/livekit/releases/download/v1.14.1/livekit_1.14.1_linux_amd64.tar.gz
+          echo "29343c0fec9fd0ef87e68fd339eb7aae4b8c9c22217db7b5695bb0290f91eb54  livekit.tar.gz" | sha256sum --check
+          tar -xzf livekit.tar.gz -C /usr/local/bin livekit-server
+          rm livekit.tar.gz
       - name: Web journeys
         if: hashFiles('vite.web.config.ts') != ''
         run: ./bin/pnpm test:browser web-app.spec.mjs --project chromium --project webkit --no-deps
