@@ -55,12 +55,12 @@ export function microphoneWords(reason: string): string {
   if (reason === "TypeError")
     return "The call couldn't be loaded. Check your network, reload the page, then try again.";
   if (reason === "NotAllowedError" || reason === "SecurityError")
-    return "Your browser blocks the microphone. Allow it for this site in the address bar or the browser's settings, then press Join.";
+    return "Your browser blocks the microphone. Allow it for this site in the address bar or the browser's settings, then press Call again.";
   if (reason === "NotFoundError" || reason === "OverconstrainedError")
-    return "No microphone was found. Connect one, then press Join.";
+    return "No microphone was found. Connect one, then press Call again.";
   if (reason === "NotReadableError" || reason === "AbortError")
-    return "Your microphone is in use or not responding. Close other programs that use it, then press Join.";
-  return "Your microphone couldn't be started. Check it, then press Join.";
+    return "Your microphone is in use or not responding. Close other programs that use it, then press Call again.";
+  return "Your microphone couldn't be started. Check it, then press Call again.";
 }
 
 /** Why the call ends when the agent says so. */
@@ -69,7 +69,7 @@ export function endingReason(why: string): string {
   if (why === "quiet")
     return "The call ended because nobody asked anything for a while.";
   if (why === "stopped")
-    return "The call was stopped. You can join again in a moment.";
+    return "The call was stopped. You can call again in a moment.";
   if (why === "trouble")
     return "The call ended because something stopped working.";
   return "The call has ended.";

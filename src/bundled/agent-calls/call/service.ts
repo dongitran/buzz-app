@@ -36,7 +36,7 @@ const SILENT_MS = 3_000;
 const TICKET_S = 120;
 const ELSEWHERE = "You joined from another tab or device.";
 const NO_CONNECTION =
-  "The call couldn't connect. Check your network, then press Join.";
+  "The call couldn't connect. Check your network, then press Call again.";
 
 type Ask = (relay: string, channel: string, agent?: string) => Promise<Answer>;
 

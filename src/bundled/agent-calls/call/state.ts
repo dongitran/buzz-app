@@ -1,4 +1,5 @@
 /** What the page knows about its call, and what can be read from it. */
+import type { RelaySnapshot } from "../../../features/relay/service";
 import type { Agent, Ticket } from "./host";
 import { NO_REPORTS, type Reports } from "./events";
 import { type Heard, type Person, pubkeyOf } from "./live";
@@ -11,6 +12,23 @@ export type Where = Readonly<{
   agent: Agent;
 }>;
 export type Phase = "idle" | "joining" | "live" | "over" | "failed";
+
+/** What calling this agent from the community that is open would call. */
+export function whereOf(
+  connection: RelaySnapshot,
+  channelId: string,
+  channelName: string | undefined,
+  agent: Agent,
+): Where | undefined {
+  const { origin, viewer, session } = connection;
+  if (!origin || !viewer) return undefined;
+  const name =
+    channelName ??
+    session.channels.list().channels.find((item) => item.id === channelId)
+      ?.name ??
+    "";
+  return { viewer, relay: origin, channelId, channelName: name, agent };
+}
 
 export type CallState = Readonly<{
   phase: Phase;
@@ -91,6 +109,13 @@ export const isHere = (
 export const isWith = (state: CallState, where: Where): boolean =>
   isHere(state, where.relay, where.channelId) &&
   state.where?.agent.pubkey === where.agent.pubkey;
+
+/** What the agent is busy with, if with anything: that can be interrupted. */
+export function atWork(state: CallState): "thinking" | "speaking" | undefined {
+  if (state.phase !== "live" || state.interrupted) return undefined;
+  const doing = agentIn(state.people, state.where?.agent.pubkey)?.state;
+  return doing === "thinking" || doing === "speaking" ? doing : undefined;
+}
 
 /** The one line that says what the agent does, while a call is on. */
 export function statusOf(state: CallState): string {

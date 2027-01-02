@@ -1,5 +1,5 @@
 /** The window of the call of one channel. */
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
   callTarget,
   type Place,
@@ -12,80 +12,53 @@ import type { RelayData, RelaySnapshot } from "../../../features/relay/service";
 import styles from "./Call.module.css";
 import type { FocusBack } from "./focus";
 import { Lobby } from "./Lobby";
+import type { PlaceBook } from "./places";
 import { Room } from "./Room";
 import type { Calls } from "./service";
-import { type CallState, isHere, isOn, type Where } from "./state";
+import { isHere, isOn, whereOf } from "./state";
 import { useRest } from "./useRest";
 
 type Props = PanelProps & {
   calls: Calls;
+  book: PlaceBook;
   relay: RelayData;
   focusBack: FocusBack;
 };
 
-/** What joining from this window would call, if the person may. */
-function useWhere(
-  connection: RelaySnapshot,
-  channelId: string,
-  place: Place | undefined,
-  channelName: string | undefined,
-): Where | undefined {
-  const { origin, viewer, session } = connection;
-  const name =
-    channelName ??
-    session.channels.list().channels.find((item) => item.id === channelId)
-      ?.name ??
-    "";
-  return useMemo(
-    () =>
-      place && origin && viewer
-        ? {
-            viewer,
-            relay: origin,
-            channelId,
-            channelName: name,
-            agent: place.agent,
-          }
-        : undefined,
-    [place, origin, viewer, channelId, name],
-  );
-}
-
-function notesFor(
-  state: CallState,
-  here: boolean,
-  place: Place | undefined,
-  rest: string | undefined,
-): string[] {
-  const notes: string[] = [];
-  if (!place) notes.push("Calls aren't available in this channel.");
-  if (place && rest) notes.push(`${place.agent.name} ${rest}.`);
-  if (!here && isOn(state)) {
-    const other = state.where?.channelName;
-    const where = other ? `#${other}` : "another channel";
-    notes.push(`You're in a call in ${where}. Joining here leaves it.`);
-  }
-  return notes;
-}
-
 /** Joins when the window is opened to do so, as from the card of a call. */
 function useJoinOnOpen(
-  calls: Calls,
-  where: Where | undefined,
-  context: Props["context"],
+  { calls, context, target, channelContext }: Props,
+  places: readonly Place[],
+  connection: RelaySnapshot,
 ): void {
+  const wanted = parseCallTarget(target);
+  const opened = places.find((place) => place.agent.pubkey === wanted?.agent);
+  // An agent whose account rests can't answer.
+  const rest = useRest(opened?.rests_until);
+  const where =
+    wanted && opened && !rest
+      ? whereOf(
+          connection,
+          wanted.channelId,
+          channelContext?.channelName,
+          opened.agent,
+        )
+      : undefined;
+  // Once for each opening: a new answer of the service must not call again.
+  const joined = useRef(false);
   useEffect(() => {
-    if (!where) return;
+    if (!wanted?.agent) joined.current = false;
+    if (!where || joined.current) return;
+    joined.current = true;
     calls.join(where);
     // The tab stays as the plain window: showing it again must not call.
     context?.open(callTarget(where.channelId));
-  }, [calls, where, context]);
+  }, [calls, wanted?.agent, where, context]);
 }
 
 export function CallPanel(props: Props) {
-  const { context, calls, relay, focusBack } = props;
-  const wanted = parseCallTarget(props.target);
-  const channelId = wanted?.channelId ?? "";
+  const { calls, book, relay, focusBack } = props;
+  const channelId = parseCallTarget(props.target)?.channelId ?? "";
   const connection = useRelayConnection(relay);
   const state = useSyncExternalStore(calls.subscribe, calls.snapshot);
   const places = usePlaces(connection.origin, channelId);
@@ -94,20 +67,16 @@ export function CallPanel(props: Props) {
     connection.origin ?? state.where?.relay,
     channelId,
   );
-  const placeOfAgent = (pubkey: string | undefined) =>
-    places.find((place) => place.agent.pubkey === pubkey);
-  const called = here ? state.where?.agent : undefined;
-  const place = called ? placeOfAgent(called.pubkey) : places[0];
-  const opened = placeOfAgent(wanted?.agent);
-  const rest = useRest(place?.rests_until);
-  const name = props.channelContext?.channelName;
-  const where = useWhere(connection, channelId, place, name);
-  // An agent whose account rests can't answer: no call is offered.
-  const callable = rest ? undefined : where;
-  const asked = useWhere(connection, channelId, opened, name);
-  const openedRests = useRest(opened?.rests_until);
-  useJoinOnOpen(calls, openedRests ? undefined : asked, context);
-  const agent = called ?? place?.agent;
+  useJoinOnOpen(props, places, connection);
+  const over = state.phase === "over" || state.phase === "failed";
+  // What is left of today's minutes has changed with the call.
+  useEffect(() => {
+    if (over) book.refresh();
+  }, [book, over]);
+  // The agent of the call of this channel, or the only one there is.
+  const agent =
+    (here ? state.where?.agent : undefined) ??
+    (places.length === 1 ? places[0]?.agent : undefined);
   const leave = () => {
     calls.leave();
     focusBack.to(channelId);
@@ -115,7 +84,7 @@ export function CallPanel(props: Props) {
   return (
     <section
       className={styles.panel}
-      aria-label={`Call with ${agent?.name ?? "the agent"}`}
+      aria-label={`Call with ${agent?.name ?? "an agent"}`}
     >
       {agent && here && isOn(state) ? (
         <Room
@@ -127,11 +96,15 @@ export function CallPanel(props: Props) {
         />
       ) : (
         <Lobby
-          agent={agent ?? { pubkey: "", name: "Agent" }}
-          session={connection.session}
-          ended={here ? state : undefined}
-          notes={notesFor(state, here, place, rest)}
-          onJoin={callable && (() => calls.join(callable))}
+          agent={agent}
+          places={places}
+          connection={connection}
+          channelId={channelId}
+          channelName={props.channelContext?.channelName}
+          calls={calls}
+          book={book}
+          state={state}
+          here={here}
         />
       )}
     </section>

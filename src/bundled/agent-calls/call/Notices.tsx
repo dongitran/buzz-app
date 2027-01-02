@@ -54,7 +54,7 @@ export function Notices({
         ))}
       </div>
       {state.blocked && (
-        <div className={styles.controls}>
+        <div className={styles.actions}>
           <p role="alert" className="text-body">
             Your browser keeps the sound off.
           </p>

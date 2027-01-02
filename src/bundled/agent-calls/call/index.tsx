@@ -94,6 +94,7 @@ export function registerCall(ctx: Context): void {
       <CallPanel
         {...props}
         calls={calls}
+        book={places}
         relay={ctx.relay}
         focusBack={focusBack}
       />

@@ -59,11 +59,13 @@ export function fakeRoom() {
     live,
     joined,
     microphone,
-    /** The person and the agent are in the room, the agent doing `state`. */
-    people(state = "listening") {
+    /** The person and the agent are in the room, the agent doing `state`, and
+     * whoever else is named. */
+    people(state = "listening", others: readonly string[] = []) {
       listener?.people([
         person(YOU, true),
         person(AGENT_IDENTITY, false, state),
+        ...others.map((identity) => person(identity, false)),
       ]);
     },
     report(value: unknown, from = AGENT_IDENTITY) {
