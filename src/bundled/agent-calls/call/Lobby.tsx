@@ -1,4 +1,5 @@
 /** The window before a call, and after it. */
+import { lazy, Suspense, useEffect } from "react";
 import {
   type Place,
   useMinutesLeft,
@@ -21,7 +22,11 @@ import { type CallState, isOn, whereOf } from "./state";
 import { useRest } from "./useRest";
 import { minutesWords } from "./words";
 
+const Afterwards = lazy(() => import("../board/Afterwards"));
+
 type Props = {
+  /** Opens another target of the app, as a thread or the boards of a call. */
+  open(target: string): void;
   /** Whom the window is about; none while several could be called and none was. */
   agent: Agent | undefined;
   /** Who can be called in this channel. */
@@ -108,6 +113,30 @@ function Actions(props: Props & { place: Place | undefined }) {
   );
 }
 
+/** What the call that is over has left, if its card was written. */
+function CameOut({ state, connection, open }: Props) {
+  const { where, ticket, reports } = state;
+  const { card } = reports;
+  // The boards are in the community of the call, not in whichever one is open.
+  if (!where || !ticket || !card || connection.origin !== where.relay)
+    return null;
+  return (
+    <div className={styles.board}>
+      <Suspense fallback={null}>
+        <Afterwards
+          key={ticket.call}
+          session={connection.session}
+          channelId={where.channelId}
+          call={ticket.call}
+          agent={ticket.agent}
+          card={card}
+          open={open}
+        />
+      </Suspense>
+    </div>
+  );
+}
+
 export function Lobby(props: Props) {
   const { agent, places, connection, state, here } = props;
   const ended = here ? state : undefined;
@@ -120,6 +149,9 @@ export function Lobby(props: Props) {
   );
   const notes = useNotes(props, place);
   const minutes = useMinutesLeft();
+  const { calls } = props;
+  // Loaded now, so that the press does not wait for it.
+  useEffect(() => calls.prepare(), [calls]);
   return (
     <div className={styles.body}>
       {agent && (
@@ -142,6 +174,7 @@ export function Lobby(props: Props) {
       {minutes !== undefined && (ended || minutes === 0) && (
         <p className="text-caption text-secondary">{minutesWords(minutes)}</p>
       )}
+      {ended && <CameOut {...props} />}
       {captions.length > 0 && (
         <Captions
           captions={captions}

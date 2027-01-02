@@ -32,6 +32,12 @@ export function cardState(call: CallPayload, now: number) {
   return { going, length, people: people.map((person) => person.pubkey) };
 }
 
+/** Nothing was answered and nothing came of it: no question, no transcript,
+ * no board and no topic. */
+export const isUnanswered = (call: CallPayload): boolean =>
+  call.state === "ended" &&
+  !(call.turns || call.transcript || call.boards || call.topic);
+
 const count = (n: number, unit: string) =>
   n ? `${n} ${unit}${n === 1 ? "" : "s"}` : "";
 
@@ -56,17 +62,20 @@ export function cardSentence({
   since,
   length,
   people,
+  topic,
 }: {
   agent: string;
   going: boolean;
   since: string;
   length: number | undefined;
   people: readonly string[];
+  topic?: string | undefined;
 }): string {
   const what = going
     ? `Call with ${agent}, going on since ${since}`
     : length === undefined
       ? `Call with ${agent} ended`
       : `Call with ${agent} ended after ${lasted(length)}`;
-  return `${what}${people.length ? `, with ${listed(people)}` : ""}.`;
+  const said = `${what}${people.length ? `, with ${listed(people)}` : ""}.`;
+  return topic ? `${said} About: ${topic}` : said;
 }

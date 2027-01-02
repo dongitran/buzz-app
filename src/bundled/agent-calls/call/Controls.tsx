@@ -1,5 +1,5 @@
 /** The buttons of a call, in one row that is always in reach. */
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useEffect, useRef } from "react";
 import {
   HandStopIcon,
   MicrophoneIcon,
@@ -17,19 +17,21 @@ import { atWork, type CallState } from "./state";
  * has its own name, which says whom it silences. */
 function Control({
   word,
-  ring,
+  circle,
+  mic,
   apart,
   children,
 }: {
   word: string;
-  /** The microphone hears the person. */
-  ring?: boolean;
+  circle?: Ref<HTMLSpanElement>;
+  /** This one is the microphone's: a ring around it grows with the voice. */
+  mic?: "on" | "off";
   apart?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className={styles.control} data-apart={apart || undefined}>
-      <span className={styles.circle} data-hearing={ring || undefined}>
+      <span className={styles.circle} ref={circle} data-mic={mic}>
         {children}
       </span>
       <span className="text-caption" aria-hidden="true">
@@ -50,30 +52,46 @@ const round = (off: boolean) =>
     focusableWhenDisabled: true,
   }) as const;
 
+/** Sets the level on the element itself, about 30 times a second: nothing
+ * renders for it. */
+function useLevel(calls: Calls) {
+  const circle = useRef<HTMLSpanElement>(null);
+  useEffect(
+    () =>
+      calls.onLevel((level) =>
+        circle.current?.style.setProperty("--level", String(level)),
+      ),
+    [calls],
+  );
+  return circle;
+}
+
 export function Controls({
   calls,
   state,
-  leaveRef,
+  muteRef,
   onLeave,
 }: {
   calls: Calls;
   state: CallState;
-  leaveRef: Ref<HTMLButtonElement>;
+  muteRef: Ref<HTMLButtonElement>;
   onLeave(): void;
 }) {
   const agent = state.where?.agent.name ?? "the agent";
   const off = state.phase !== "live";
-  const speaking = state.people.find((person) => person.you)?.speaking;
+  const circle = useLevel(calls);
   const Microphone = state.muted ? MicrophoneSlashIcon : MicrophoneIcon;
   const Speaker = state.silenced ? SpeakerHighIcon : SpeakerSlashIcon;
   return (
     <div className={styles.controls}>
       <Control
         word={state.muted ? "Unmute" : "Mute"}
-        ring={!!speaking && !state.muted}
+        circle={circle}
+        mic={state.muted ? "off" : "on"}
       >
         <IconButton
-          {...round(off)}
+          {...round(false)}
+          ref={muteRef}
           aria-label={state.muted ? "Unmute" : "Mute"}
           icon={<Microphone size={22} aria-hidden="true" />}
           onClick={() => void calls.toggleMute()}
@@ -99,7 +117,6 @@ export function Controls({
       </Control>
       <Control word="Leave" apart>
         <IconButton
-          ref={leaveRef}
           size="large"
           shape="round"
           variant="destructive"

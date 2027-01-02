@@ -137,13 +137,13 @@ describe("the window of a call", () => {
     expect(list).not.toHaveTextContent("Bee");
   });
 
-  it("puts the focus on Leave, and back on the button after leaving", async () => {
+  it("puts the focus on Mute, and back on the button after leaving", async () => {
     const fake = panel();
     const header = document.createElement("button");
     document.body.append(header);
     fake.focusBack.offer(channel, { current: header });
     await joined(fake);
-    expect(screen.getByRole("button", { name: "Leave" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Mute" })).toHaveFocus();
     await press("Leave");
     expect(header).toHaveFocus();
     expect(fake.region()).toHaveTextContent("You left the call.");
@@ -161,7 +161,7 @@ describe("the window of a call", () => {
     expect(room.joined.ask).not.toHaveBeenCalled();
     await act(async () => room.people("speaking"));
     await press("Mute");
-    expect(room.joined.setMuted).toHaveBeenCalledWith(true);
+    expect(room.microphone.setMuted).toHaveBeenCalledWith(true);
     await press("Unmute");
     await press("Silence Bee");
     expect(screen.getByRole("status")).toHaveTextContent("Bee is silent");
@@ -172,6 +172,53 @@ describe("the window of a call", () => {
       "meeting.stop",
       "",
     );
+  });
+
+  it("offers to ask words that were left out, under the captions", async () => {
+    const { room, region } = await joined();
+    room.joined.ask.mockResolvedValue("ok");
+    await act(async () =>
+      room.report({ type: "left_out", id: "l1", text: "dự báo thời tiết" }),
+    );
+    const log = within(region()).getByRole("log", { name: "Captions" });
+    expect(log).toHaveTextContent("dự báo thời tiết");
+    await press("Ask Bee this");
+    expect(button("Ask Bee this")).toBeNull();
+    expect(log).toHaveTextContent("dự báo thời tiết");
+  });
+
+  it("keeps a screen reader from talking while the microphone is open", async () => {
+    const { room, region } = await joined();
+    const status = () => within(region()).getByRole("status");
+    expect(status()).toHaveAttribute("aria-live", "off");
+    await press("Mute");
+    expect(status()).not.toHaveAttribute("aria-live");
+    expect(status()).toHaveTextContent("You're muted");
+    await act(async () => room.speaks(true));
+    // The line says it already.
+    expect(within(region()).queryByText("You're muted.")).toBeNull();
+    await act(async () => room.people("speaking"));
+    expect(within(region()).getByText("You're muted.")).toBeInTheDocument();
+  });
+
+  it("draws the ring from the level without rendering again", async () => {
+    const { room } = await joined();
+    const ring = screen.getByRole("button", { name: "Mute" }).parentElement;
+    const before = document.body.innerHTML;
+    room.level(0.6);
+    expect(ring?.style.getPropertyValue("--level")).toBe("0.6");
+    expect(document.body.innerHTML.replace(' style="--level: 0.6;"', "")).toBe(
+      before,
+    );
+  });
+
+  it("has Mute from the first moment", async () => {
+    const fake = panel();
+    fake.room.live.microphone.mockReturnValue(new Promise(() => {}));
+    await press("Call Bee");
+    await press("Mute");
+    expect(screen.getByRole("button", { name: "Unmute" })).toBeVisible();
+    expect(fake.calls.snapshot().muted).toBe(true);
   });
 
   it("says what does not work, and offers the sound that is held back", async () => {

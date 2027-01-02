@@ -11,6 +11,7 @@ export function CallHeader({
   name,
   picture,
   status,
+  quiet,
   ring,
   children,
 }: {
@@ -18,6 +19,8 @@ export function CallHeader({
   picture: string | undefined;
   /** What the agent does, while a call is on. */
   status?: string;
+  /** The microphone is open: a screen reader must not talk into it. */
+  quiet?: boolean;
   ring?: Ring;
   children?: ReactNode;
 }) {
@@ -35,7 +38,11 @@ export function CallHeader({
       <div className={styles.title}>
         <h2 className="text-label">{name}</h2>
         {status && (
-          <p role="status" className="text-body text-secondary">
+          <p
+            role="status"
+            aria-live={quiet ? "off" : undefined}
+            className="text-body text-secondary"
+          >
             {status}
           </p>
         )}

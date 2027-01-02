@@ -1,5 +1,6 @@
 /** The card that stands for a call in its channel: who is in it, how long it
- * lasts or has lasted, `Join` for whoever may, and `Open board`. */
+ * lasts or has lasted and what came out of it, `Join` for whoever may, and the
+ * way to its transcript and its boards. */
 import { useEffect, useState } from "react";
 import {
   type CallPayload,
@@ -12,19 +13,22 @@ import { useProfiles, useRelayConnection } from "../../../features/relay/react";
 import type { RelayData } from "../../../features/relay/service";
 import { avatarMedia } from "../../../shared/avatar-source";
 import { formatItemTimestamp } from "../../../shared/datetime";
-import { PhoneEndIcon, PhoneIcon } from "../../../shared/design-system/icons";
-import { Avatar } from "../../../shared/design-system/ui/Avatar";
+import { PhoneEndIcon } from "../../../shared/design-system/icons";
 import { Button } from "../../../shared/design-system/ui/Button";
 import { formatPublicKey } from "../../../shared/identity/public-key";
 import styles from "./Board.module.css";
-import { cardSentence, cardState, lasted, listed, messageCall } from "./call";
-import { boardTarget } from "./target";
+import {
+  cardSentence,
+  cardState,
+  isUnanswered,
+  lasted,
+  messageCall,
+} from "./call";
+import { Outcome, Summary } from "./CardSummary";
+import { boardTarget, threadLink } from "./target";
 
 /** `isGoingOn` counts a card over this long after it expires. */
 const CLOCK_SLACK = 60;
-/** How many pictures a card has room for. */
-const PICTURES = 6;
-
 type Props = TargetOpener &
   Readonly<{ message: ChannelMessage; relay: RelayData }>;
 
@@ -57,69 +61,6 @@ function usePeople(relay: RelayData, pubkeys: readonly string[]) {
   };
 }
 
-function Pictures({ people }: { people: readonly Person[] }) {
-  return (
-    <span className={styles.pictures}>
-      {people.slice(0, PICTURES).map((person) => (
-        <Avatar
-          key={person.pubkey}
-          src={person.picture}
-          alt=""
-          fallback={person.name}
-          size="compact"
-        />
-      ))}
-    </span>
-  );
-}
-
-type Person = Readonly<{
-  pubkey: string;
-  name: string;
-  picture?: string | undefined;
-}>;
-
-/** What the card shows. The card's name says the same to a screen reader. */
-function Summary({
-  agent,
-  going,
-  since,
-  length,
-  people,
-}: {
-  agent: string;
-  going: boolean;
-  since: string;
-  length: number | undefined;
-  people: readonly Person[];
-}) {
-  return (
-    <div className={styles.summary} aria-hidden="true">
-      <span className={styles.icon}>
-        {going ? <PhoneIcon size={22} /> : <PhoneEndIcon size={22} />}
-      </span>
-      <div className={styles.details}>
-        <strong>Call with {agent}</strong>
-        <span className={styles.when}>
-          {going
-            ? `In progress since ${since}`
-            : length === undefined
-              ? "Call ended"
-              : `Ended · ${lasted(length)}`}
-        </span>
-        {people.length > 0 && (
-          <span className={styles.there}>
-            <Pictures people={people} />
-            <span className={styles.names}>
-              {listed(people.map((person) => person.name))}
-            </span>
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
 /** What the card says now: the names, and whether the call goes on. */
 function useCard(
   call: CallPayload,
@@ -142,27 +83,82 @@ function useCard(
     since,
     length,
     people: there.map((p) => p.name),
+    topic: call.topic,
   });
   const mayCall = places.some((place) => place.agent.pubkey === call.agent);
   return { agent, going, since, length, there, sentence, mayCall };
 }
 
-function Card({
+function Actions({
   call,
   message,
   canOpen,
   open,
-  relay,
-}: Props & { call: CallPayload }) {
-  const { agent, going, since, length, there, sentence, mayCall } = useCard(
-    call,
-    { message, relay },
-  );
+  going,
+  mayCall,
+}: Props & { call: CallPayload; going: boolean; mayCall: boolean }) {
   const join = callTarget(message.channelId, call.agent);
   const board = boardTarget({
     channelId: message.channelId,
     card: message.id,
   });
+  const { transcript } = call;
+  return (
+    <div className={styles.actions}>
+      {going && mayCall && canOpen(join) && (
+        <Button variant="subtle" size="sm" onClick={() => open(join)}>
+          Join
+        </Button>
+      )}
+      {transcript && (
+        <Button
+          variant="subtle"
+          size="sm"
+          onClick={() =>
+            open(threadLink(message.channelId, message.id, transcript))
+          }
+        >
+          Transcript
+        </Button>
+      )}
+      {(going || !!call.boards) && canOpen(board) && (
+        <Button variant="subtle" size="sm" onClick={() => open(board)}>
+          Open board
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** A call in which nobody was answered: one small line. */
+function Unanswered({
+  agent,
+  length,
+  sentence,
+}: {
+  agent: string;
+  length: number | undefined;
+  sentence: string;
+}) {
+  return (
+    <article className={styles.unanswered} aria-label={sentence}>
+      <span aria-hidden="true">
+        <PhoneEndIcon size={16} />
+        Call with {agent}
+        {length !== undefined && ` · ${lasted(length)}`}
+      </span>
+    </article>
+  );
+}
+
+function Card(props: Props & { call: CallPayload }) {
+  const { call, message, relay } = props;
+  const { agent, going, since, length, there, sentence, mayCall } = useCard(
+    call,
+    { message, relay },
+  );
+  if (isUnanswered(call))
+    return <Unanswered agent={agent} length={length} sentence={sentence} />;
   return (
     <article className={styles.card} aria-label={sentence}>
       <Summary
@@ -171,19 +167,10 @@ function Card({
         since={since}
         length={length}
         people={there}
+        topic={call.topic}
       />
-      <div className={styles.actions}>
-        {going && mayCall && canOpen(join) && (
-          <Button variant="subtle" size="sm" onClick={() => open(join)}>
-            Join
-          </Button>
-        )}
-        {canOpen(board) && (
-          <Button variant="subtle" size="sm" onClick={() => open(board)}>
-            Open board
-          </Button>
-        )}
-      </div>
+      <Outcome recap={call.recap} open={call.open} />
+      <Actions {...props} going={going} mayCall={mayCall} />
     </article>
   );
 }

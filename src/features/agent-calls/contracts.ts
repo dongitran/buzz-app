@@ -26,6 +26,14 @@ const callPayload = z.object({
     )
     .max(50),
   transcript: eventId.optional(),
+  /** What is left of a call, each written only where there is something. One
+   * that is not as expected is left out, and the card stays. */
+  boards: z.number().int().nonnegative().optional().catch(undefined),
+  /** How many questions were answered. */
+  turns: z.number().int().nonnegative().optional().catch(undefined),
+  topic: z.string().max(80).optional().catch(undefined),
+  recap: z.string().max(600).optional().catch(undefined),
+  open: z.array(z.string().max(200)).max(3).optional().catch(undefined),
 });
 export type CallPayload = z.output<typeof callPayload>;
 

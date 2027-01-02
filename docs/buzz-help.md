@@ -986,23 +986,33 @@ Each spoken line posts to the transcript after a second of quiet.
 Calls need the web app, and a server that offers them. In a channel where you
 may call an agent, the header has a **Call an agent** button. It opens the list
 of the agents that you can call there, with yours apart from the others. A row
-says whose the agent is, whether somebody is in a call with it, or until when it
-rests; from eight agents on you can search by the name of an agent or of its
-owner. Choose an agent: its call opens in a window and you join; allow the
-microphone when the browser asks. Choosing an agent while you are in a call with
-another one leaves that call.
+says what the agent is good at, whose it is, whether somebody is in a call with
+it, or until when it rests; from eight agents on you can search by the name of
+an agent or of its owner. Choose an agent: its call opens in a window and you
+join; allow the microphone when the browser asks. You can talk at once: what you
+say while the call connects reaches the agent. Choosing an agent while you are
+in a call with another one leaves that call.
 
 The window shows what the agent is doing, who else is in the call, captions of
-what is said, and what the agent puts on the board. After you have scrolled up
-in the captions, **Latest** brings you back to the newest line.
+what is said, and what the agent puts on the board. The line under its name says
+first what stands in the way, such as that you are offline, that another app or
+tab is using your microphone, or that you are muted. After you have scrolled up
+in the captions, **Latest** brings you back to the newest line. What the agent
+did not take as meant for it stands there in small print; **Ask … this** asks it
+all the same, within two minutes.
 
-**Mute** turns your microphone off. **Interrupt** stops the current answer.
+**Mute** turns your microphone off, from the first moment of a call on. The ring
+around it moves with your voice. **Interrupt** stops the current answer.
 **Silence** stops all of the agent's sound until you let it speak again;
 answers continue as captions. **Leave** ends your part of the call. Closing the
 window or opening another channel does not: the controls stay next to the
 search field, and the button in the header shows and hides the window. After a
-call, **Call again** calls the same agent, and **Call another agent** opens the
-list. A call is in one tab or device at a time. The **Agent calls** plugin in
+call, **Call again** calls the same agent, **Call another agent** opens the
+list, and **Transcript**, **Open board** and the last board stay where the call
+left them. Three falling notes say that a call has ended without you. A call is
+in one tab or device at a time. The card of a call in its channel says what it
+was about, where the service writes that, and a call in which nobody was
+answered is one small line. The **Agent calls** plugin in
 Settings turns the feature off.
 
 ## Workflows

@@ -158,3 +158,57 @@ it("writes a line for lists once the card has been read", () => {
   expect(previews.preview.text({ ...source, content: "new" })).toBeUndefined();
   expect(previews.preview.text({ ...source, scope: "there" })).toBeUndefined();
 });
+
+const transcript = () => screen.queryByRole("button", { name: "Transcript" });
+const openBoard = () => screen.queryByRole("button", { name: "Open board" });
+
+it("says what a call was about and what is still open", () => {
+  const { message, open } = show({
+    ...ENDED,
+    turns: 3,
+    boards: 2,
+    topic: "Sign-in page",
+    recap: "A session lasts 30 days.",
+    open: ["Sign in with a code as well?"],
+  });
+  expect(card()).toHaveAccessibleName(/ About: Sign-in page$/);
+  expect(screen.getByText("Sign-in page")).toBeInTheDocument();
+  expect(screen.getByText("Bee · Ended · 12 minutes")).toBeInTheDocument();
+  expect(screen.getByText("A session lasts 30 days.")).toBeInTheDocument();
+  expect(screen.getByRole("list", { name: "Still open" })).toHaveTextContent(
+    "Sign in with a code as well?",
+  );
+  expect(openBoard()).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Transcript" }));
+  expect(open).toHaveBeenCalledWith(
+    `buzz://message?channel=${CHANNEL}&id=${ENDED.transcript}&thread=${message.id}`,
+  );
+});
+
+it("offers no board after a call that has none", () => {
+  show(ENDED);
+  expect(transcript()).not.toBeNull();
+  expect(openBoard()).toBeNull();
+});
+
+it("shows a call in which nobody was answered as one small line", () => {
+  show({ ...ENDED, transcript: undefined });
+  expect(card()).toHaveTextContent("Call with Bee · 12 minutes");
+  expect(card()).not.toHaveTextContent("Ann");
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("says that a call is ending once nobody is in it", () => {
+  const gone = LIVE.people.map((person) => ({
+    ...person,
+    until: STARTED + 90,
+  }));
+  show({ ...LIVE, people: gone });
+  expect(screen.getByText("Ending…")).toBeInTheDocument();
+});
+
+it("keeps the card when what is left of the call is not as expected", () => {
+  show({ ...ENDED, topic: "x".repeat(81), boards: -1, open: ["a", 1] });
+  expect(screen.getByText("Call with Bee")).toBeInTheDocument();
+  expect(screen.getByText("Ended · 12 minutes")).toBeInTheDocument();
+});

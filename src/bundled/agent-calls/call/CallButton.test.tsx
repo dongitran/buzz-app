@@ -80,6 +80,13 @@ const list = () => screen.getByRole("dialog", { name: "Call an agent" });
 const group = (name: string) => within(list()).getByRole("group", { name });
 
 describe("the button in the channel", () => {
+  it("loads what a call needs as soon as the list is open", async () => {
+    const { room } = header();
+    expect(room.live.prepare).not.toHaveBeenCalled();
+    await open();
+    expect(room.live.prepare).toHaveBeenCalled();
+  });
+
   it("opens the list with one agent, and calls only whom is picked in it", async () => {
     const { calls, ask, room, toggle } = header();
     await open();
@@ -113,6 +120,23 @@ describe("the button in the channel", () => {
     expect(mais).toHaveAccessibleDescription("Mai’s agent");
     expect(cleo).toHaveAccessibleName("Call Cleo");
     expect(cleo).not.toHaveAccessibleDescription();
+  });
+
+  it("says what each agent is good at, before whose it is", async () => {
+    const session = fakeSession({
+      names: { [MAI]: "Mai" },
+      owners: { ["2".repeat(64)]: MAI },
+      about: { ["2".repeat(64)]: "Explains step by step,\nwith drawings" },
+    });
+    header({ session, places: [place("2", "Dot")] });
+    await open();
+    expect(button("Call Dot")).toHaveAccessibleDescription(
+      "Explains step by step, with drawingsMai’s agent",
+    );
+    // The minutes of today stand beside the title.
+    expect(within(list()).getByRole("heading").parentElement).toHaveTextContent(
+      "32 minutes of calls left today.",
+    );
   });
 
   it("says who rests and who is in a call, and offers to join that one", async () => {

@@ -91,6 +91,9 @@ export function useAgentRows(
     ).length,
     picture: (pubkey: string) =>
       avatarMedia(profiles.get(pubkey)?.picture, session.media),
+    /** What the agent says it is good at. */
+    about: (pubkey: string) =>
+      profiles.get(pubkey)?.about?.trim().replace(/\s+/g, " ") || undefined,
     inCall: (people: readonly string[]) =>
       inCall(people, viewer, (key) => knownOwnerName(profiles.get(key))),
   };

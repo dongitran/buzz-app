@@ -2,7 +2,9 @@
 import type { RelaySnapshot } from "../../../features/relay/service";
 import type { Agent, Ticket } from "./host";
 import { NO_REPORTS, type Reports } from "./events";
+import type { LeftOut } from "./leftOut";
 import { type Heard, type Person, pubkeyOf } from "./live";
+import { activityWords } from "./words";
 
 export type Where = Readonly<{
   viewer: string;
@@ -38,6 +40,23 @@ export type CallState = Readonly<{
   /** What joining waits for, and whether that takes longer than a moment. */
   step: "microphone" | "service" | undefined;
   slow: boolean;
+  /** The browser is asking the person whether it may use the microphone. */
+  asking: boolean;
+  /** Whether the browser says that there is a network. */
+  online: boolean;
+  /** What is said is being kept until the agent can take it in. */
+  recording: boolean;
+  /** LiveKit says that the agent takes the microphone in, or it has taken
+   * longer than that should. */
+  takenIn: boolean;
+  unheard: boolean;
+  /** Something else holds the microphone: another tab or app, a phone call. */
+  taken: boolean;
+  /** The microphone stopped and none could be started in its place. */
+  micLost: boolean;
+  /** The person talks while the microphone is off. */
+  talkingMuted: boolean;
+  leftOut: readonly LeftOut[];
   ticket: Ticket | undefined;
   /** When the call began, by the clock of this device, in milliseconds. */
   since: number;
@@ -61,6 +80,15 @@ export const IDLE: CallState = {
   message: undefined,
   step: undefined,
   slow: false,
+  asking: false,
+  online: true,
+  recording: false,
+  takenIn: false,
+  unheard: false,
+  taken: false,
+  micLost: false,
+  talkingMuted: false,
+  leftOut: [],
   ticket: undefined,
   since: 0,
   people: [],
@@ -117,16 +145,40 @@ export function atWork(state: CallState): "thinking" | "speaking" | undefined {
   return doing === "thinking" || doing === "speaking" ? doing : undefined;
 }
 
-/** The one line that says what the agent does, while a call is on. */
+/** The one line that says what the agent does, while a call is on: the first
+ * thing of this order that is true. */
 export function statusOf(state: CallState): string {
   const name = state.where?.agent.name ?? "The agent";
-  if (state.phase === "joining") return "Connecting…";
-  if (state.silenced) return `${name} is silent`;
-  if (state.interrupted) return `${name} is listening`;
-  if (state.reports.activity) return state.reports.activity;
+  if (!state.online) return "You're offline";
+  if (state.reconnecting) return "Connection lost, trying again…";
   const doing = agentIn(state.people, state.where?.agent.pubkey)?.state;
+  const there = state.phase === "live" && state.takenIn;
+  if (!there || !doing || doing === "initializing")
+    return state.recording && !state.muted && !state.taken
+      ? "Go ahead and talk, connecting…"
+      : "Connecting…";
+  if (state.taken) return "Another app or tab is using your microphone";
+  return (
+    answering(state, name, doing) ??
+    (state.silenced
+      ? `${name} is silent`
+      : state.muted
+        ? "You're muted"
+        : `${name} is listening`)
+  );
+}
+
+/** What the agent is doing about an answer, unless it was stopped. */
+function answering(
+  state: CallState,
+  name: string,
+  doing: string,
+): string | undefined {
+  if (state.interrupted) return undefined;
+  const { activity, kind } = state.reports;
+  if (activity) return activityWords(kind, name) ?? activity;
+  // A silenced agent writes its answer, and nobody hears it speak.
+  if (doing === "speaking" && !state.silenced) return `${name} is speaking`;
   if (doing === "thinking") return `${name} is thinking`;
-  if (doing === "speaking") return `${name} is speaking`;
-  if (doing === "listening") return `${name} is listening`;
-  return "Connecting…";
+  return undefined;
 }

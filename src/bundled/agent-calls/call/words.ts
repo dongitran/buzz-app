@@ -108,3 +108,20 @@ export function troubleWords(
   const said = words[part] ?? "Part of the call doesn't work right now.";
   return until ? `${said} Expected back at ${clockTime(until)}.` : said;
 }
+
+/** This page's own words for what the agent does, where the service says of
+ * which kind it is. */
+export function activityWords(
+  kind: string | undefined,
+  agent: string,
+): string | undefined {
+  const words: Record<string, string> = {
+    searching: "is searching",
+    reading: "is reading",
+    drawing: "is drawing",
+    chat: "is reading the chat",
+    sending: "is sending",
+  };
+  const doing = kind && Object.hasOwn(words, kind) ? words[kind] : undefined;
+  return doing && `${agent} ${doing}`;
+}

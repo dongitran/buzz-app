@@ -105,6 +105,7 @@ export function CallPanel(props: Props) {
           book={book}
           state={state}
           here={here}
+          open={(target) => props.context?.open(target)}
         />
       )}
     </section>

@@ -7,7 +7,6 @@ import styles from "./AgentList.module.css";
 import { AgentRow } from "./AgentRow";
 import { moveAmongRows } from "./rowKeys";
 import type { useAgentRows } from "./useAgentRows";
-import { minutesWords } from "./words";
 
 const TITLES: Record<Group, string> = {
   yours: "Your agents",
@@ -66,9 +65,6 @@ export function AgentList({ agents, note, onPick }: Props) {
             : `${silent} other agents here can’t take calls.`}
         </p>
       )}
-      {minutes !== undefined && (
-        <p className={styles.line}>{minutesWords(minutes)}</p>
-      )}
     </div>
   );
 }
@@ -107,6 +103,7 @@ function Rows({
           // A title has said whose they are.
           owner={title && row.group === "yours" ? undefined : row.owner}
           picture={agents.picture(keyOf(row))}
+          about={agents.about(keyOf(row))}
           inCall={row.place.call && agents.inCall(row.place.call.people)}
           off={off}
           onPick={onPick}

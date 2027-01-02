@@ -9,15 +9,16 @@ const typing = (): boolean => {
   );
 };
 
-/** Moves the focus to `Leave` when the call is joined, unless the person has
- * begun to write something in the meantime. */
-export function useLeaveFocus(phase: Phase, shown: boolean) {
-  const leave = useRef<HTMLButtonElement>(null);
+/** Moves the focus to `Mute` when the call is joined, unless the person has
+ * begun to write something in the meantime. A key pressed by mistake then
+ * mutes, and ends nothing. */
+export function useMuteFocus(phase: Phase, shown: boolean) {
+  const mute = useRef<HTMLButtonElement>(null);
   const before = useRef(phase);
   useEffect(() => {
     const joined = before.current === "joining" && phase === "live";
     before.current = phase;
-    if (joined && shown && !typing()) leave.current?.focus();
+    if (joined && shown && !typing()) mute.current?.focus();
   }, [phase, shown]);
-  return leave;
+  return mute;
 }

@@ -52,10 +52,44 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* On a line of its own, and no wider than reads well. */
+.outcome {
+  display: flex;
+  min-width: 0;
+  max-width: 32rem;
+  flex: 0 1 100%;
+  flex-direction: column;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+.outcome p,
+.outcome ul {
+  margin: 0;
+}
+.outcome ul {
+  padding-inline-start: var(--space-4);
+  list-style: disc;
+}
+.unanswered {
+  color: var(--text-subtle);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+}
+.unanswered > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-half) var(--space-1);
+}
+.after {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
 .actions {
   display: flex;
+  min-width: 0;
   margin-inline-start: auto;
-  flex-shrink: 0;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-1);
@@ -115,7 +149,7 @@
  * surface of the drawing is the one place that scrolls. */
 .board[data-fit="drawn"] {
   flex: 6 1 0;
-  min-height: 14rem;
+  min-height: 10rem;
 }
 .board[data-fit="drawn"] .stage {
   display: flex;
@@ -127,6 +161,13 @@
   flex: 1 1 0;
   min-height: 0;
   max-height: none;
+}
+/* The first drawing is laid out where its width is, and shown once it is there. */
+.board[data-fit="making"] {
+  height: 0;
+  flex: none;
+  overflow: hidden;
+  visibility: hidden;
 }
 .making {
   position: absolute;
@@ -239,9 +280,16 @@
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
-/* What the agent talks about: an outline and a background, not colour alone. */
-:is(.surface, .surfaceLarge) [data-pale] {
+/* What the agent talks about: an outline and a background, not colour alone.
+ * What has not been mentioned steps back, and its words stay readable. */
+:is(.surface, .surfaceLarge)
+  [data-pale]
+  :is(rect, polygon, circle, ellipse, path, line, polyline) {
   opacity: 0.35;
+}
+:is(.surface, .surfaceLarge) [data-pale] :is(text, tspan) {
+  /* biome-ignore lint/complexity/noImportantStyles: a drawing's own `style` lines are inline and must not hide the words. */
+  fill: var(--text-subtle) !important;
 }
 :is(.surface, .surfaceLarge)
   [data-lit]

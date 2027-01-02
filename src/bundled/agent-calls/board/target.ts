@@ -10,6 +10,14 @@ export type BoardTarget = z.output<typeof named>;
 export const boardTarget = ({ channelId, card }: BoardTarget): string =>
   `buzz://agent-call-board/${channelId}?card=${card}`;
 
+/** The thread of the card of a call, at one of its messages. */
+export const threadLink = (
+  channelId: string,
+  card: string,
+  message: string,
+): string =>
+  `buzz://message?${new URLSearchParams({ channel: channelId, id: message, thread: card })}`;
+
 export function parseBoardTarget(target: string): BoardTarget | undefined {
   let url: URL;
   try {

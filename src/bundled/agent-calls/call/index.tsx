@@ -16,6 +16,20 @@ import { createPlaces, type PlaceBook } from "./places";
 import { Calls } from "./service";
 import type { Where } from "./state";
 
+/** The status line of a call says when the browser has no network. */
+function followNetwork(ctx: Context, calls: Calls): void {
+  ctx.effect(() => {
+    const changed = () => calls.networkIs(navigator.onLine);
+    changed();
+    window.addEventListener("online", changed);
+    window.addEventListener("offline", changed);
+    return () => {
+      window.removeEventListener("online", changed);
+      window.removeEventListener("offline", changed);
+    };
+  });
+}
+
 /** The one call of the page follows the account that is signed in, and ends
  * with the plugin. */
 function follow(ctx: Context, calls: Calls, places: PlaceBook): void {
@@ -68,6 +82,7 @@ export function registerCall(ctx: Context): void {
   const places = createPlaces();
   const focusBack = createFocusBack();
   follow(ctx, calls, places);
+  followNetwork(ctx, calls);
   const show = showWith(ctx);
   ctx.panels.register({
     id: "call",

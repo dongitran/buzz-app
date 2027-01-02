@@ -8,7 +8,15 @@
 }
 /* Words that are not in a row begin where the rows' pictures do. */
 .head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
   padding: var(--space-2) var(--space-control-inset) var(--space-1);
+}
+.head p {
+  margin: 0;
 }
 .title,
 .line {
@@ -21,10 +29,16 @@
   line-height: var(--text-caption--line-height);
   letter-spacing: var(--text-caption--letter-spacing);
 }
-.agent {
+.agent,
+.said {
   display: flex;
   min-width: 0;
   flex-direction: column;
+}
+.about {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .name {
   overflow-wrap: anywhere;

@@ -2,12 +2,13 @@
  * calls and never with the page. */
 import type {
   DisconnectReason,
-  LocalAudioTrack,
   Participant,
   RemoteParticipant,
   RemoteTrack,
   Room,
 } from "livekit-client";
+import { type Meter, meter } from "./level";
+import { type Microphone, microphoneOf } from "./microphone";
 
 /** Who somebody is in a room is `<pubkey>:<admission>`, new for every ticket. */
 export const pubkeyOf = (identity: string): string =>
@@ -26,6 +27,8 @@ export type Heard = Readonly<{
   segment: string;
   identity: string;
   text: string;
+  /** Nothing will be added to these words. */
+  final: boolean;
 }>;
 export type Lost = "elsewhere" | "removed" | "deleted" | "lost";
 export type RoomListener = Readonly<{
@@ -35,15 +38,18 @@ export type RoomListener = Readonly<{
   caption(heard: Heard): void;
   /** Sound of this participant is arriving. */
   sound(identity: string): void;
+  /** The agent takes the person's microphone in. */
+  takenIn(): void;
   reconnecting(on: boolean): void;
   /** The browser refuses to play until the person asks for it. */
   blocked(blocked: boolean): void;
   closed(why: Lost): void;
 }>;
-export type Microphone = Readonly<{ track: LocalAudioTrack; stop(): void }>;
+export type { Microphone };
 export type Speaker = Readonly<{ element: HTMLAudioElement }>;
 export type Joined = Readonly<{
-  setMuted(muted: boolean): Promise<void>;
+  /** Sends the microphone again, for an agent that did not take it in. */
+  republish(): Promise<void>;
   /** Whether the sound of the agent is played. */
   setAudible(audible: boolean): void;
   ask(identity: string, method: string, payload: string): Promise<string>;
@@ -55,6 +61,12 @@ export type Live = Readonly<{
   /** Must run inside the click that starts the call: browsers that refuse to
    * play by themselves let this one element play later. */
   speaker(): Speaker;
+  /** Must run inside a click too, as `speaker`. */
+  meter(): Meter;
+  /** Loads what a call needs, so that the press does not wait for it. */
+  prepare(): void;
+  /** What the browser would answer to asking for the microphone, if it says. */
+  permission(): Promise<PermissionState | undefined>;
   microphone(): Promise<Microphone>;
   connect(
     door: Door,
@@ -67,6 +79,10 @@ export type Live = Readonly<{
 const REPORTS = "meeting.events";
 const CAPTIONS = "lk.transcription";
 const ANSWER_MS = 3_000;
+/** A connection that got nowhere for so long is tried again. */
+const SIGNAL_MS = 4_000;
+/** A message that never ends must not hold back those after it. */
+const MESSAGE_MS = 5_000;
 const library = () => import("livekit-client");
 type Library = Awaited<ReturnType<typeof library>>;
 
@@ -79,14 +95,29 @@ function speaker(): Speaker {
   return { element };
 }
 
+function prepare(): void {
+  // Whoever calls learns of a failure then.
+  library().catch(() => {});
+}
+
+async function permission(): Promise<PermissionState | undefined> {
+  try {
+    // The type of the browser's own names lacks this one.
+    const name = "microphone" as PermissionName;
+    return (await navigator.permissions.query({ name })).state;
+  } catch {
+    return undefined; // Firefox and older Safari don't know the name.
+  }
+}
+
 async function microphone(): Promise<Microphone> {
-  const { createLocalAudioTrack } = await library();
+  const { createLocalAudioTrack, TrackEvent } = await library();
   const track = await createLocalAudioTrack({
     echoCancellation: true,
     noiseSuppression: true,
     autoGainControl: true,
   });
-  return { track, stop: () => track.stop() };
+  return microphoneOf(track, TrackEvent);
 }
 
 function lost(reason: DisconnectReason | undefined, known: Library): Lost {
@@ -141,24 +172,47 @@ const person = (participant: Participant, room: Room): Person => ({
   state: participant.attributes["lk.agent.state"],
 });
 
-function readStreams(room: Room, listener: RoomListener): void {
+/** The agent's messages, one after the other in the order it sent them. */
+function readReports(room: Room, listener: RoomListener): void {
+  let last = Promise.resolve();
   room.registerTextStreamHandler(REPORTS, (reader, who) => {
-    reader.readAll().then(
-      (text) => listener.report(who.identity, text),
-      // The connection dropped in the middle; the next report replaces it.
-      () => {},
+    const whole = Promise.race([
+      reader.readAll(),
+      new Promise<never>((_, reject) => setTimeout(reject, MESSAGE_MS)),
+    ]);
+    // A message that got lost is replaced by the next one.
+    whole.catch(() => {});
+    last = last.then(() =>
+      whole.then(
+        (text) => listener.report(who.identity, text),
+        () => {},
+      ),
     );
   });
+}
+
+function readCaptions(room: Room, listener: RoomListener): void {
   room.registerTextStreamHandler(CAPTIONS, async (reader, who) => {
     const segment = reader.info.attributes?.["lk.segment_id"] ?? reader.info.id;
+    // The end of a stream may say that it was the last one of its words.
+    const final = () =>
+      reader.info.attributes?.["lk.transcription_final"] === "true";
+    const heard = (text: string) =>
+      listener.caption({
+        segment,
+        identity: who.identity,
+        text,
+        final: final(),
+      });
     let text = "";
     try {
       for await (const chunk of reader) {
         text += chunk;
-        listener.caption({ segment, identity: who.identity, text });
+        heard(text);
       }
+      if (text && final()) heard(text);
     } catch {
-      // As above: what was heard stays.
+      // What was heard stays.
     }
   });
 }
@@ -204,24 +258,42 @@ function watch(
     .on(RoomEvent.AudioPlaybackStatusChanged, () =>
       listener.blocked(!room.canPlaybackAudio),
     );
+  // Asked of the participant: the room drops this one while it still connects,
+  // and a track that was published before can be taken in by then.
+  room.localParticipant.on(known.ParticipantEvent.LocalTrackSubscribed, () =>
+    listener.takenIn(),
+  );
 }
 
-/** Connects and publishes the microphone, or leaves nothing behind. */
+/** Connects and publishes the microphone, or leaves nothing behind. The track
+ * goes along with the connection, with what was said until then. */
 async function enter(
   room: Room,
   door: Door,
   mic: Microphone,
   known: Library,
 ): Promise<void> {
+  const keeps = mic.keeps();
+  const published = room.localParticipant.publishTrack(mic.track, {
+    source: known.Track.Source.Microphone,
+    preConnectBuffer: keeps > 0,
+  });
+  // A connection that would outlast the recording is given up.
+  const patience =
+    keeps > 0
+      ? setTimeout(() => void room.disconnect(false), keeps)
+      : undefined;
   try {
-    await room.connect(door.url, door.token);
-    await room.localParticipant.publishTrack(mic.track, {
-      source: known.Track.Source.Microphone,
-    });
+    await Promise.all([
+      published,
+      room.connect(door.url, door.token, { websocketTimeout: SIGNAL_MS }),
+    ]);
   } catch (error) {
     // The microphone stays open: a new ticket may let us in.
     await room.disconnect(false);
     throw error;
+  } finally {
+    clearTimeout(patience);
   }
 }
 
@@ -234,7 +306,8 @@ async function connect(
   const known = await library();
   const room = new known.Room();
   const sounds = player(door, prepared);
-  readStreams(room, listener);
+  readReports(room, listener);
+  readCaptions(room, listener);
   watch(room, known, sounds, listener);
   await enter(room, door, mic, known);
   // Only now: a connection that never came up has not been lost.
@@ -244,8 +317,11 @@ async function connect(
   };
   room.on(known.RoomEvent.Disconnected, closed);
   return {
-    async setMuted(muted) {
-      await (muted ? mic.track.mute() : mic.track.unmute());
+    async republish() {
+      await room.localParticipant.unpublishTrack(mic.track, false);
+      await room.localParticipant.publishTrack(mic.track, {
+        source: known.Track.Source.Microphone,
+      });
     },
     setAudible: (audible) => sounds.setAudible(audible),
     ask: (identity, method, payload) =>
@@ -264,4 +340,11 @@ async function connect(
   };
 }
 
-export const liveKit: Live = { speaker, microphone, connect };
+export const liveKit: Live = {
+  speaker,
+  meter,
+  prepare,
+  permission,
+  microphone,
+  connect,
+};
