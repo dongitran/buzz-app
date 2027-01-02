@@ -23,6 +23,7 @@ export function AgentRow({ row, owner, picture, inCall, off, onPick }: Props) {
   const rest = useRest(rests_until);
   const words = [owner, rest ?? inCall].filter(Boolean).join(" · ");
   const disabled = off || !!rest;
+  const single = words ? "" : ` ${styles.single}`;
   return (
     <NavigationItem
       multiline
@@ -36,7 +37,7 @@ export function AgentRow({ row, owner, picture, inCall, off, onPick }: Props) {
         <Avatar shape="squircle" src={picture} fallback={agent.name} alt="" />
       }
       label={
-        <span className={styles.agent}>
+        <span className={`${styles.agent}${single}`}>
           <span className={styles.name}>{agent.name}</span>
           {words && (
             <span id={about} className="text-body-sm text-secondary">
@@ -47,7 +48,7 @@ export function AgentRow({ row, owner, picture, inCall, off, onPick }: Props) {
       }
       trailing={
         disabled ? undefined : (
-          <span aria-hidden="true" className="text-caption">
+          <span aria-hidden="true" className={`text-caption${single}`}>
             {call ? "Join" : "Call"}
           </span>
         )

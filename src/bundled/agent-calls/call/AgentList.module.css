@@ -29,10 +29,17 @@
 .name {
   overflow-wrap: anywhere;
 }
-/* A finger needs a larger row than a mouse does. */
+/* A name without a second line sits beside the middle of its picture, and so
+ * does what the row offers. */
+.single {
+  display: flex;
+  min-height: 2rem;
+  flex-direction: column;
+  justify-content: center;
+}
+/* A finger needs a row of 44 px. */
 @media (pointer: coarse) {
-  .agent {
-    min-height: 2.75rem;
-    justify-content: center;
+  .single {
+    min-height: 2.25rem;
   }
 }
