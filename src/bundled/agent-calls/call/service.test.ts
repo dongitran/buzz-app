@@ -256,6 +256,37 @@ describe("what the agent reports", () => {
   });
 });
 
+describe("the three falling notes", () => {
+  it("are heard when nobody here asked for the end", async () => {
+    const { room } = await inCall();
+    room.close("lost");
+    expect(room.meter.close).toHaveBeenLastCalledWith(true);
+  });
+
+  it("are not heard after Leave, nor while the agent is silenced", async () => {
+    const left = await inCall();
+    left.calls.leave();
+    expect(left.room.meter.close).toHaveBeenLastCalledWith(false);
+    const silenced = await inCall();
+    await silenced.calls.toggleSilence();
+    silenced.room.close("lost");
+    expect(silenced.room.meter.close).toHaveBeenLastCalledWith(false);
+  });
+});
+
+describe("a place that the agent points at", () => {
+  it("may have a name of 40 characters", async () => {
+    const { calls, room } = await inCall();
+    const target = "n".repeat(40);
+    room.report({ type: "pointer", rev: 1, target, seen: [target] });
+    expect(calls.snapshot().reports.pointer).toEqual({
+      rev: 1,
+      target,
+      seen: [target],
+    });
+  });
+});
+
 describe("the sound of the agent", () => {
   it("stops at once for this answer and is back for the next", async () => {
     const { calls, room } = await inCall();

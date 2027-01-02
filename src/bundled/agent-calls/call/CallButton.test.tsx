@@ -80,6 +80,13 @@ const list = () => screen.getByRole("dialog", { name: "Call an agent" });
 const group = (name: string) => within(list()).getByRole("group", { name });
 
 describe("the button in the channel", () => {
+  it("loads what a call needs as soon as the list is open", async () => {
+    const { room } = header();
+    expect(room.live.prepare).not.toHaveBeenCalled();
+    await open();
+    expect(room.live.prepare).toHaveBeenCalled();
+  });
+
   it("opens the list with one agent, and calls only whom is picked in it", async () => {
     const { calls, ask, room, toggle } = header();
     await open();

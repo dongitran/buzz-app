@@ -55,6 +55,15 @@ it("keeps the way to the transcript and the boards, and the last board", () => {
   );
 });
 
+it("gives a board no room before its first drawing is there", () => {
+  const { thread } = show(ENDED);
+  act(() => thread.draw("1".repeat(64), BOARDS.mermaid));
+  expect(screen.getByRole("region", { name: "Board" })).toHaveAttribute(
+    "data-fit",
+    "making",
+  );
+});
+
 it("offers neither where the call has left nothing", () => {
   show({ ...ENDED, transcript: undefined });
   expect(screen.queryByRole("button")).toBeNull();
