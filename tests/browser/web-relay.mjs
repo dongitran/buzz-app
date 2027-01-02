@@ -189,6 +189,8 @@ export function createWebRelay(origin, member) {
       events
         .filter((event) => event.kind === 0 && event.pubkey !== viewer)
         .map((event) => JSON.parse(event.content).display_name),
+    /** A message from the relay's side. */
+    post: (content) => accept(sign(9, [["h", channel]], content)),
     /** A message from the relay's side that carries a file. */
     postFile: () =>
       accept(sign(9, [["h", channel], file], `[notes.txt](${origin}${FILE})`)),

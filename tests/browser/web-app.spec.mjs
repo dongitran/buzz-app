@@ -220,6 +220,47 @@ test.describe("The web app", () => {
     expect(readable).not.toContain(nip19.nsecEncode(secret));
   });
 
+  test("User can see a card in a tab whose build the server has replaced", async ({
+    page,
+    site,
+    secret,
+    relay,
+  }) => {
+    relay.post(
+      '```openui-lang\nroot = Card([TextContent("Release checklist")])\n```',
+    );
+    await signIn(page, site, secret);
+    // Until the page loads again, the server has another build, and no longer
+    // the file of this one that draws cards.
+    let replaced = true;
+    let missed = 0;
+    await page.route("**/assets/OpenUIBlock-*.js", (route) => {
+      if (!replaced) return route.fallback();
+      missed += 1;
+      return route.fulfill({ status: 404 });
+    });
+    await page.route(site, async (route) => {
+      if (route.request().resourceType() === "document") {
+        replaced = false;
+        return route.fallback();
+      }
+      const html = await (await route.fetch()).text();
+      return route.fulfill({
+        contentType: "text/html",
+        body: html.replaceAll("/assets/", "/assets/newer-"),
+      });
+    });
+    // The channel opens as the community is joined.
+    await joinCommunity(page);
+
+    // Only the drawn card has this text on its own; the source has more.
+    await expect(
+      page.getByText("Release checklist", { exact: true }),
+    ).toBeVisible();
+    expect(missed).toBeGreaterThan(0);
+    expect(replaced).toBe(false);
+  });
+
   test("User can sign in and find the communities their directory lists", async ({
     page,
     site,
