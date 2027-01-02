@@ -1,0 +1,10 @@
+{
+  "id": "buzz.work",
+  "name": "Work",
+  "apiVersion": 1,
+  "description": "Plan tasks on a board and give them to people or agents.",
+  "discovery": {
+    "category": "tasks-projects",
+    "tags": ["tasks"]
+  }
+}

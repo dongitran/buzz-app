@@ -158,6 +158,7 @@ test("the app runtime exposes ready bundled pages and removes them on disable", 
           "buzz.performance-diagnostics",
           "buzz.smart-routing",
           "buzz.bitties",
+          "buzz.work",
         ].includes(plugin.manifest.id),
         plugin.manifest.id,
       );

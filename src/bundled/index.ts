@@ -55,6 +55,7 @@ import focusManifest from "./focus/manifest.json";
 import communityMarketplaceManifest from "./community-marketplace/manifest.json";
 import voiceJumpManifest from "./voice-jump/manifest.json";
 import remindersManifest from "./reminders/manifest.json";
+import workManifest from "./work/manifest.json";
 import scheduledManifest from "./scheduled/manifest.json";
 import reposManifest from "./repos/manifest.json";
 import * as repos from "./repos";
@@ -236,6 +237,12 @@ export const bundledPlugins: readonly BundledPlugin[] = [
   {
     manifest: { ...remindersManifest, apiVersion: 1 },
     load: () => import("./reminders"),
+    enabledByDefault: false,
+  },
+  {
+    manifest: { ...workManifest, apiVersion: 1 },
+    load: () => import("./work"),
+    // Opt-in: tasks need a relay that keeps artifacts.
     enabledByDefault: false,
   },
   {

@@ -7,6 +7,7 @@ import {
   NoteIcon,
   GearIcon,
   LightningIcon,
+  ListChecksIcon,
   RobotIcon,
   SendIcon,
   StorefrontIcon,
@@ -64,6 +65,7 @@ const bundledIcons = new Map<string, typeof BrowserIcon>([
   ["buzz.docs/docs", NoteIcon],
   ["buzz.community-marketplace/marketplace", StorefrontIcon],
   ["buzz.webhooks/webhooks", WebhooksLogoIcon],
+  ["buzz.work/work", ListChecksIcon],
 ]);
 /** The plugins pinned to the sidebar's Plugins card, in the person's order.
  * Before they ever choose, every built-in plugin that's on is a pin, A–Z,

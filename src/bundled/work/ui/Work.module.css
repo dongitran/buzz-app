@@ -1,0 +1,193 @@
+/* One surface's width, not the window's, decides the narrow layout. */
+.surface {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  container: work / inline-size;
+}
+
+.toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-panel-inset);
+  border-bottom: 1px solid var(--border-standard);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.board {
+  display: flex;
+  flex: 1;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow-x: auto;
+  padding: var(--space-3) var(--space-panel-inset);
+}
+
+.column {
+  display: flex;
+  flex: 0 0 15rem;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-1);
+  border-radius: var(--radius-container);
+}
+
+.column[data-over] {
+  background: var(--surface-inset);
+}
+
+.draggable[data-dragging] {
+  opacity: 0.5;
+}
+
+/* The card that follows the pointer. */
+.dragged {
+  padding: var(--space-3);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-card);
+  cursor: grabbing;
+}
+
+.columnTitle {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.cards {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-standard);
+  border-radius: var(--radius-container);
+  background: var(--surface-panel);
+}
+
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.cardTitle {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-standard);
+  font-family: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.detail {
+  flex: 0 0 24rem;
+  min-width: 0;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-panel-inset) var(--space-6);
+  border-left: 1px solid var(--border-standard);
+}
+
+/* A task on its own: in a side panel, or in place of a channel's board. */
+.fill {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-panel-inset) var(--space-6);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.grow {
+  flex: 1;
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sentText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Too narrow for both: the open task takes the board's place. */
+@container work (max-width: 48rem) {
+  .body[data-detail] .board {
+    display: none;
+  }
+
+  .detail {
+    flex: 1;
+    border-left: 0;
+  }
+}
