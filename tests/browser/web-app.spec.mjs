@@ -400,38 +400,114 @@ test.describe("Calls with an agent", () => {
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
-  test("User can read why they may not call an agent", async ({
-    page,
-    site,
-    secret,
-    relay,
-  }) => {
+  /** Offers these agents in #general, and refuses every call. */
+  async function offer(page, channel, agents) {
     // Not every browser of these journeys has a microphone; a silent track
     // stands in for one, and no call comes about.
     await page.addInitScript(() => {
       MediaDevices.prototype.getUserMedia = async () =>
         new AudioContext().createMediaStreamDestination().stream;
     });
-    const place = {
-      relay: RELAY,
-      channel: relay.channel,
-      agent: { pubkey: "1".repeat(64), name: "Bee" },
-    };
+    const places = agents.map((agent) => ({ relay: RELAY, channel, agent }));
     await page.route(CALL_PLACES, (route) =>
-      route.fulfill({ json: { places: [place], minutes_left: 60 } }),
+      route.fulfill({ json: { places, minutes_left: 60 } }),
     );
     await page.route(CALL_JOIN, (route) =>
       route.fulfill({ status: 403, json: { error: "not_allowed" } }),
     );
+  }
+
+  /** Picks an agent in the list, and gives what `join` was then asked. */
+  async function pick(page, opener, name) {
+    await page.getByRole("button", { name: opener }).click();
+    const asked = page.waitForRequest(CALL_JOIN);
+    await page
+      .getByRole("dialog", { name: "Call an agent" })
+      .getByRole("button", { name: `Call ${name}` })
+      .click();
+    return (await asked).postDataJSON();
+  }
+
+  const BEE = { pubkey: "1".repeat(64), name: "Bee" };
+
+  test("User can read why they may not call an agent", async ({
+    page,
+    site,
+    secret,
+    relay,
+  }) => {
+    await offer(page, relay.channel, [BEE]);
     await openGeneral(page, site, secret);
 
-    await page.getByRole("button", { name: "Call Bee" }).click();
+    await pick(page, "Call an agent", "Bee");
 
     const call = page.getByRole("region", { name: "Call with Bee" });
     await expect(call.getByRole("alert")).toContainText(
       "not allowed to call Bee",
     );
-    await expect(call.getByRole("button", { name: "Join" })).toBeVisible();
+    await expect(
+      call.getByRole("button", { name: "Call again" }),
+    ).toBeVisible();
     await expect(call.getByRole("button", { name: "Leave" })).toHaveCount(0);
+  });
+
+  test("User can choose which agent of a channel to call", async ({
+    page,
+    site,
+    secret,
+    relay,
+  }) => {
+    const dot = relay.agent("Dot", { owner: secret });
+    const agents = [BEE, { pubkey: dot.pubkey, name: "Dot" }];
+    await offer(page, relay.channel, agents);
+    await openGeneral(page, site, secret);
+
+    await page.getByRole("button", { name: "Call an agent" }).click();
+    const list = page.getByRole("dialog", { name: "Call an agent" });
+    await expect(
+      list
+        .getByRole("group", { name: "Your agents" })
+        .getByRole("button", { name: "Call Dot" }),
+    ).toBeVisible();
+    await expect(
+      list
+        .getByRole("group", { name: "Other agents" })
+        .getByRole("button", { name: "Call Bee" }),
+    ).toBeVisible();
+    const asked = page.waitForRequest(CALL_JOIN);
+    await list.getByRole("button", { name: "Call Dot" }).click();
+
+    expect((await asked).postDataJSON()).toEqual({
+      relay: RELAY,
+      channel: relay.channel,
+      agent: dot.pubkey,
+    });
+    await expect(
+      page.getByRole("region", { name: "Call with Dot" }),
+    ).toBeVisible();
+    await expect(list).toBeHidden();
+  });
+
+  test("User can call another agent after a call", async ({
+    page,
+    site,
+    secret,
+    relay,
+  }) => {
+    const dot = { pubkey: "2".repeat(64), name: "Dot" };
+    await offer(page, relay.channel, [BEE, dot]);
+    await openGeneral(page, site, secret);
+    const first = await pick(page, "Call an agent", "Bee");
+    expect(first.agent).toBe(BEE.pubkey);
+
+    const second = await pick(page, "Call another agent", "Dot");
+
+    expect(second.agent).toBe(dot.pubkey);
+    await expect(
+      page.getByRole("region", { name: "Call with Dot" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Call with Bee" }),
+    ).toHaveCount(0);
   });
 });
