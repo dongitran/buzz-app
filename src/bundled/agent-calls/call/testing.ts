@@ -1,6 +1,8 @@
 /** A room and a service that tests can steer, in place of LiveKit and of the
  * service of calls. The values are those of the examples of the protocol. */
 import { vi } from "vitest";
+import type { Profile } from "../../../features/relay/contracts";
+import type { RelaySession } from "../../../features/relay/session";
 import examples from "./examples.json";
 import type { Answer } from "./host";
 import type { Live, Lost, Microphone, RoomListener } from "./live";
@@ -82,6 +84,49 @@ export function fakeRoom() {
   };
 }
 export type FakeRoom = ReturnType<typeof fakeRoom>;
+
+/** What the app knows about a channel: names, proved owners, members. */
+export function fakeSession({
+  names = {},
+  owners = {},
+  agents = [],
+  members = [],
+}: {
+  names?: Record<string, string>;
+  owners?: Record<string, string>;
+  /** Keys whose profile says that it is an agent's. */
+  agents?: readonly string[];
+  members?: readonly string[];
+} = {}): RelaySession {
+  const profiles = new Map(
+    [...new Set([...Object.keys(names), ...agents])].map((pubkey) => [
+      pubkey,
+      {
+        name: names[pubkey] ?? "",
+        isAgent: agents.includes(pubkey) || undefined,
+      } as Profile,
+    ]),
+  );
+  const list = { channels: [{ id: WHERE.channelId, members }] };
+  const choices = { identities: [], archives: { status: "ready" } };
+  const nothing = () => () => {};
+  return {
+    media: () => undefined,
+    profiles: {
+      snapshot: () => profiles,
+      subscribe: nothing,
+      ensure: async () => {},
+      owner: (pubkey: string) => owners[pubkey],
+    },
+    channels: { list: () => list, subscribeList: nothing },
+    agentChoices: {
+      snapshot: () => choices,
+      subscribe: nothing,
+      retain: nothing,
+      ensure: () => {},
+    },
+  } as unknown as RelaySession;
+}
 
 export function fakeCalls(answer: Answer = TICKET) {
   const room = fakeRoom();

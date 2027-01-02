@@ -12,6 +12,22 @@ export function clockTime(at: number, now = Date.now()): string {
   return `${day} ${time}`;
 }
 
+/** What the person may still talk today. */
+export function minutesWords(minutes: number): string {
+  if (minutes <= 0) return "Your time for calls today is used up.";
+  const unit = minutes === 1 ? "minute" : "minutes";
+  return `${minutes} ${unit} of calls left today.`;
+}
+
+/** Said before somebody leaves a call by starting another. */
+export function elsewhereWords(
+  agent: string,
+  channel: string | undefined,
+): string {
+  const where = channel ? `#${channel}` : "another channel";
+  return `You’re in a call with ${agent} in ${where}. Calling someone else leaves it.`;
+}
+
 /** The codes with which the service refuses a ticket, and `offline`. */
 export function refusalWords(code: string, agent: string): string {
   const words: Record<string, string> = {

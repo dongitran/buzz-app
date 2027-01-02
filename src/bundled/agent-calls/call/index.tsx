@@ -83,6 +83,7 @@ export function registerCall(ctx: Context): void {
         {...props}
         calls={calls}
         places={places}
+        relay={ctx.relay}
         focusBack={focusBack}
       />
     ),

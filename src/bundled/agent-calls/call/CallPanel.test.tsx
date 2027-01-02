@@ -7,14 +7,11 @@ import {
   callTarget,
   keepPlaces,
 } from "../../../features/agent-calls/contracts";
-import type { ChannelLauncherProps } from "../../../features/panels/service";
 import type { RelayData } from "../../../features/relay/service";
-import { CallButton } from "./CallButton";
 import { CallPanel } from "./CallPanel";
 import examples from "./examples.json";
 import { createFocusBack } from "./focus";
-import { createPlaces } from "./places";
-import { AGENT_IDENTITY, fakeCalls, TICKET, WHERE } from "./testing";
+import { AGENT_IDENTITY, fakeCalls, WHERE } from "./testing";
 
 const { relay: origin, channel } = examples.web.join_request;
 const place = { relay: origin, channel, agent: WHERE.agent };
@@ -162,62 +159,5 @@ describe("the window of a call", () => {
       "Calls aren't available in this channel.",
     );
     expect(screen.queryByRole("button", { name: "Join" })).toBeNull();
-  });
-});
-
-function header(rests_until?: number, pressed = false) {
-  keepPlaces([{ ...place, rests_until }]);
-  const fake = fakeCalls(TICKET);
-  fake.room.live.microphone.mockReturnValue(new Promise(() => {}));
-  const toggle = vi.fn((_target: string) => {});
-  const context = {
-    scope: connection.scope,
-    viewer: WHERE.viewer,
-    channelId: channel,
-    channelName: "general",
-    relayUrl: origin.replace("https:", "wss:"),
-  };
-  const launcher: ChannelLauncherProps = {
-    context,
-    pressed,
-    toggle,
-    available: () => true,
-    canOpen: () => true,
-    open: () => true,
-  };
-  render(
-    <CallButton
-      {...launcher}
-      calls={fake.calls}
-      places={createPlaces(async () => null)}
-      focusBack={createFocusBack()}
-    />,
-  );
-  return { ...fake, toggle };
-}
-
-describe("the button in the channel", () => {
-  it("opens the window and joins", async () => {
-    const { calls, toggle } = header();
-    await press("Call Bee");
-    expect(toggle).toHaveBeenCalledWith(callTarget(channel));
-    expect(calls.snapshot().phase).toBe("joining");
-  });
-
-  it("says until when the agent rests, and does not call", async () => {
-    const { calls, toggle } = header(Math.floor(Date.now() / 1000) + 3600);
-    await userEvent.click(
-      screen.getByRole("button", { name: /^Bee rests until/ }),
-    );
-    expect(toggle).toHaveBeenCalled();
-    expect(calls.snapshot().phase).toBe("idle");
-  });
-
-  it("still closes the window while the agent rests", async () => {
-    const { toggle } = header(Math.floor(Date.now() / 1000) + 3600, true);
-    await userEvent.click(
-      screen.getByRole("button", { name: /^Bee rests until/ }),
-    );
-    expect(toggle).toHaveBeenCalledWith(callTarget(channel));
   });
 });

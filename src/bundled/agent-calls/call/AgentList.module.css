@@ -1,0 +1,34 @@
+@reference "../../../shared/styles/globals.css";
+
+.list,
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+.title,
+.line {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  color: var(--text-subtle);
+}
+.line {
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  letter-spacing: var(--text-caption--letter-spacing);
+}
+.agent {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.name {
+  overflow-wrap: anywhere;
+}
+/* A finger needs a larger row than a mouse does. */
+@media (pointer: coarse) {
+  .agent {
+    min-height: 2.75rem;
+    justify-content: center;
+  }
+}
