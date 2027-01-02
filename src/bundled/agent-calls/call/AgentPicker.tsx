@@ -10,6 +10,7 @@ import {
   PopoverTrigger,
 } from "../../../shared/design-system/ui/Popover";
 import { AgentList } from "./AgentList";
+import styles from "./AgentList.module.css";
 import { rowsIn } from "./rowKeys";
 import type { Calls } from "./service";
 import { isOn } from "./state";
@@ -47,7 +48,9 @@ export function AgentPicker(props: Props) {
         // The first agent that can be called, so that Enter calls it.
         initialFocus={() => rowsIn(popup.current)[0] ?? true}
       >
-        <PopoverTitle>Call an agent</PopoverTitle>
+        <div className={styles.head}>
+          <PopoverTitle>Call an agent</PopoverTitle>
+        </div>
         <Agents {...listed} />
       </PopoverPopup>
     </PopoverRoot>
