@@ -6,5 +6,5 @@ import { useCallThread } from "./useCallThread";
 export default function Board(props: BoardProps) {
   const thread = useCallThread(props.session, props.channelId, props.card);
   // Another call is another board: nothing of the last one is held.
-  return <BoardView key={props.call} {...props} thread={thread} />;
+  return <BoardView key={props.call} {...props} thread={thread} fit />;
 }

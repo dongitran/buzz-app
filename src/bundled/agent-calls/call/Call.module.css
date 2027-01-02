@@ -146,13 +146,10 @@
   left: 50%;
   transform: translateX(-50%);
 }
+/* The board sizes itself among the lines of the window, and takes no room
+ * while it has nothing to show. */
 .board {
-  flex: 2 1 0;
-  min-height: 0;
-  overflow: auto;
-}
-.board:empty {
-  display: none;
+  display: contents;
 }
 .controls {
   display: flex;

@@ -53,7 +53,18 @@ if (new URLSearchParams(location.search).has("dark"))
 function Page() {
   const current = useSyncExternalStore(subscribe, () => pointer);
   return (
-    <main style={{ maxWidth: "45rem", margin: "0 auto", padding: "1rem" }}>
+    // A column of the height of the page, as the window of a call gives it.
+    <main
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        boxSizing: "border-box",
+        height: "100vh",
+        maxWidth: "45rem",
+        margin: "0 auto",
+        padding: "1rem",
+      }}
+    >
       <Board
         session={thread.session}
         channelId={CHANNEL}
