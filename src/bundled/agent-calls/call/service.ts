@@ -295,9 +295,10 @@ export class Calls {
         if (this.dropped.has(heard)) return;
         this.set({ captions: upsert(this.state.captions, heard) });
       }),
-      takenIn: current(() =>
-        this.set({ takenIn: true, unheard: false, recording: false }),
-      ),
+      takenIn: () => {
+        if (attempt === this.attempt)
+          this.set({ takenIn: true, unheard: false, recording: false });
+      },
       sound: current((identity: string) => {
         if (isAgent(identity)) this.set({ heard: true });
       }),

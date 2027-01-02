@@ -61,8 +61,6 @@ export default function Afterwards({
       )}
       {drawn > 0 && (
         <BoardView
-          session={session}
-          channelId={channelId}
           call={call}
           agent={agent}
           card={card}
