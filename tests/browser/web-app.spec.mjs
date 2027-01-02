@@ -333,6 +333,8 @@ calling.describe("A call", () => {
       await expect.poll(recorded).toBeGreaterThan(8_000);
       answer();
       await expect(status).toHaveText("Bee is listening");
+      // Taken in as it went in: the page has had no reason to send it again.
+      expect(await agent.published()).toBe(1);
       // What was said in the meantime has reached the agent.
       await expect.poll(agent.early).toBeGreaterThan(8_000);
     },

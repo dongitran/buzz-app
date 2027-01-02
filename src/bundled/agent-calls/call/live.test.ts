@@ -11,6 +11,8 @@ const fake = vi.hoisted(() => {
   const next = { connect: () => Promise.resolve() };
   class FakeRoom {
     streams = new Map<string, Stream>();
+    /** What is listened for on the person's own side of the room. */
+    own = new Map<string, () => void>();
     order: string[] = [];
     fail: (reason: Error) => void = () => {};
     localParticipant = {
@@ -22,6 +24,9 @@ const fake = vi.hoisted(() => {
         this.order.push("publish");
       }),
       unpublishTrack: vi.fn(async (..._args: unknown[]) => {}),
+      on: (event: string, handler: () => void) => {
+        this.own.set(event, handler);
+      },
     };
     remoteParticipants = new Map();
     connect = vi.fn((..._args: unknown[]) => {
@@ -53,6 +58,7 @@ const fake = vi.hoisted(() => {
 vi.mock("livekit-client", () => ({
   Room: fake.FakeRoom,
   RoomEvent: new Proxy({}, { get: (_, name) => name }),
+  ParticipantEvent: new Proxy({}, { get: (_, name) => name }),
   Track: { Source: { Microphone: "microphone" }, Kind: { Audio: "audio" } },
   DisconnectReason: {},
 }));
@@ -115,6 +121,23 @@ describe("connecting", () => {
     expect(room?.connect).toHaveBeenCalledWith("ws://x", "t", {
       websocketTimeout: 4_000,
     });
+  });
+
+  it("hears from the participant that the microphone is taken in", async () => {
+    // The agent may subscribe before the room counts as connected, and the
+    // room then says nothing of it.
+    let up = () => {};
+    fake.next.connect = () =>
+      new Promise((resolve) => {
+        up = resolve;
+      });
+    const listener = listening();
+    const joining = connect(5_000, listener);
+    await vi.waitFor(() => expect(fake.rooms[0]?.own.size).toBe(1));
+    fake.rooms[0]?.own.get("LocalTrackSubscribed")?.();
+    expect(listener.takenIn).toHaveBeenCalled();
+    up();
+    await joining;
   });
 
   it("announces no recording where none is kept", async () => {

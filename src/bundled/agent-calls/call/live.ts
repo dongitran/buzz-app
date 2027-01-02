@@ -249,7 +249,6 @@ function watch(
       listener.sound(who.identity);
     })
     .on(RoomEvent.TrackUnsubscribed, (track) => sounds.remove(track))
-    .on(RoomEvent.LocalTrackSubscribed, () => listener.takenIn())
     .on(RoomEvent.Reconnecting, () => listener.reconnecting(true))
     .on(RoomEvent.SignalReconnecting, () => listener.reconnecting(true))
     .on(RoomEvent.Reconnected, () => {
@@ -259,6 +258,11 @@ function watch(
     .on(RoomEvent.AudioPlaybackStatusChanged, () =>
       listener.blocked(!room.canPlaybackAudio),
     );
+  // Asked of the participant: the room drops this one while it still connects,
+  // and a track that was published before can be taken in by then.
+  room.localParticipant.on(known.ParticipantEvent.LocalTrackSubscribed, () =>
+    listener.takenIn(),
+  );
 }
 
 /** Connects and publishes the microphone, or leaves nothing behind. The track

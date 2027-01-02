@@ -87,8 +87,11 @@ function token(identity, room, agent) {
 /** In the agent's page: comes into the room and notes what reaches it. */
 async function beAgent({ url, ticket }) {
   const room = new window.LivekitClient.Room();
-  const heard = { early: 0, asked: [] };
+  const heard = { early: 0, asked: [], published: 0 };
   window.agent = { room, heard };
+  room.on(window.LivekitClient.RoomEvent.TrackPublished, () => {
+    heard.published += 1;
+  });
   room.registerByteStreamHandler(
     "lk.agent.pre-connect-audio-buffer",
     async (reader) => {
@@ -115,6 +118,8 @@ async function startAgent(browser, url, room, identity) {
     page,
     /** How many bytes of what was said before the connection have arrived. */
     early: () => inRoom(() => window.agent.heard.early),
+    /** How many times the person's microphone has been sent. */
+    published: () => inRoom(() => window.agent.heard.published),
     asked: () => inRoom(() => window.agent.heard.asked),
     microphoneMuted: () =>
       inRoom(() => {
