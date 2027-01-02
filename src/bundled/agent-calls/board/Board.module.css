@@ -115,7 +115,7 @@
  * surface of the drawing is the one place that scrolls. */
 .board[data-fit="drawn"] {
   flex: 6 1 0;
-  min-height: 14rem;
+  min-height: 10rem;
 }
 .board[data-fit="drawn"] .stage {
   display: flex;
