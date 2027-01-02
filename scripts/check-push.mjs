@@ -26,15 +26,17 @@ if (updates.some(([, sha]) => sha !== head))
 if (!updates.some(([, sha]) => sha === head)) process.exit(0);
 
 // Use the nearest local base, never fetch or install during a push: the merge
-// base with origin/main, or the remote ref's tip when this push fast-forwards
-// it (except for Clippy). That tip was pushed already, with any main it merged,
-// so a stale origin/main does not select main's commits again.
+// base with origin/main or origin/master (where a fork keeps its own work beside
+// a main that copies upstream), or the remote ref's tip when this push
+// fast-forwards it (except for Clippy). That tip was pushed already, with any
+// main it merged, so a stale origin/main does not select main's commits again.
 // This hook never runs the full JS unit suite: every PR gets it in CI, and
 // dependency and config changes are left to CI. This is fast feedback, not
 // proof for arbitrary refs or uncommitted work. Without a base, only the type
 // check runs.
 const gitRun = (...args) => spawnSync("git", args, { encoding: "utf8" });
-const bases = [gitRun("merge-base", "HEAD", "refs/remotes/origin/main")]
+const bases = ["refs/remotes/origin/main", "refs/remotes/origin/master"]
+  .map((trunk) => gitRun("merge-base", "HEAD", trunk))
   .filter((result) => result.status === 0)
   .map((result) => result.stdout.trim());
 // One destination only: another ref's first push needs the full branch diff.
@@ -69,7 +71,7 @@ if (base) {
       .filter(Boolean);
   const files = changed();
   const source =
-    /^(?:vite\.config\.ts|(?:src|browser-host)\/.*\.(?:[cm]?[jt]sx?)|scripts\/(?:developer-settings(?:\.test)?\.(?:ts|mjs)|live-setup-probe(?:\.test)?\.mjs))$/s;
+    /^(?:vite\.config\.ts|(?:src|browser-host|web-host)\/.*\.(?:[cm]?[jt]sx?)|scripts\/(?:developer-settings(?:\.test)?\.(?:ts|mjs)|live-setup-probe(?:\.test)?\.mjs))$/s;
   const shared =
     /^(?:package\.json|pnpm-lock\.yaml|vitest\.config\.[cm]?[jt]s|tsconfig[^/]*\.json|tests\/relay-config\.ts|bin\/)/;
   const rust =
@@ -100,6 +102,10 @@ if (base) {
   // deleted module at the base and still exist, which covers the references it
   // does not check (mocks, .mjs, Vite queries such as ?raw).
   for (const file of importers(deleted)) related.add(file);
+  // Vitest runs every test file when a Vite config is among the related files
+  // (forceRerunTriggers), so select what imports the config instead.
+  if (related.delete("vite.config.ts"))
+    for (const file of importers(["vite.config.ts"])) related.add(file);
   // These tests read files or load app composition outside Vitest's import graph.
   if (files.includes("src/shared/styles/tokens.css"))
     related.add("src/shared/theme/tokens.test.ts");
@@ -154,6 +160,7 @@ function importers(deleted) {
     "--",
     "src",
     "browser-host",
+    "web-host",
     "scripts",
     "tests",
   ).stdout.split("\n");
