@@ -27,5 +27,14 @@ export type Answer =
 export const askPlaces = (): Promise<Places | null> =>
   invoke<Places | null>("agent_call_places");
 
-export const askTicket = (relay: string, channel: string): Promise<Answer> =>
-  invoke<Answer>("agent_call_join", { relay, channel });
+/** `agent` says whom, and only where the channel has several. */
+export const askTicket = (
+  relay: string,
+  channel: string,
+  agent?: string,
+): Promise<Answer> =>
+  invoke<Answer>("agent_call_join", {
+    relay,
+    channel,
+    ...(agent && { agent }),
+  });

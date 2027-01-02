@@ -117,9 +117,12 @@ it("offers Join only to somebody who may call there", () => {
   expect(join()).toBeNull();
   act(() => keepPlaces([place(BEN)]));
   expect(join()).toBeNull();
-  act(() => keepPlaces([place()]));
+  // Where several can be called, the card joins the agent that it is about.
+  act(() => keepPlaces([place(BEN), place()]));
   fireEvent.click(screen.getByRole("button", { name: "Join" }));
-  expect(open).toHaveBeenCalledWith(`buzz://agent-call/${CHANNEL}?join=1`);
+  expect(open).toHaveBeenCalledWith(
+    `buzz://agent-call/${CHANNEL}?agent=${AGENT}`,
+  );
 });
 
 it("offers no Join in an app that has no calls, and still opens the board", () => {

@@ -74,6 +74,17 @@ describe("where a person can call an agent", () => {
     expect(event.tags.map(([name]: string[]) => name)).not.toContain("payload");
   });
 
+  it("keeps who is in a call that is going on", async () => {
+    const call = { started: 1798790400, people: ["a".repeat(64)] };
+    serve(() =>
+      Response.json({ places: [{ ...place, call }], minutes_left: 5 }),
+    );
+    await expect(run("agent_call_places")).resolves.toEqual({
+      places: [{ ...place, call }],
+      minutes_left: 5,
+    });
+  });
+
   it("keeps when the agent rests and drops what it does not know", async () => {
     serve(() =>
       Response.json({
@@ -134,6 +145,18 @@ describe("a ticket for a call", () => {
     expect(event.tags).toContainEqual([
       "payload",
       sha256Hex(JSON.stringify(wanted)),
+    ]);
+  });
+
+  it("names the agent that is wanted, and signs the name with it", async () => {
+    const fetch = serve(() => Response.json(ticket));
+    const named = { ...wanted, agent: AGENT.pubkey };
+    await run("agent_call_join", named);
+    const [, init] = fetch.mock.calls[0] ?? [];
+    expect(JSON.parse(String(init?.body))).toEqual(named);
+    expect(signedWith(init).tags).toContainEqual([
+      "payload",
+      sha256Hex(String(init?.body)),
     ]);
   });
 
@@ -203,6 +226,7 @@ describe("a ticket for a call", () => {
   it.each([
     ["no arguments", undefined],
     ["a channel that is no text", { relay: place.relay, channel: 7 }],
+    ["an agent that is no key", { ...wanted, agent: "Bee" }],
   ])("refuses %s before it asks anything", async (_name, args) => {
     const fetch = serve(() => Response.json(ticket));
     await expect(

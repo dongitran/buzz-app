@@ -79,7 +79,10 @@ async function joined(fake = panel()) {
 
 describe("the window of a call", () => {
   it("joins when the card opens it, once, and stays as the plain window", async () => {
-    const { ask, context } = panel(fakeCalls(), callTarget(channel, true));
+    const { ask, context } = panel(
+      fakeCalls(),
+      callTarget(channel, WHERE.agent.pubkey),
+    );
     await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
     expect(context.open).toHaveBeenCalledWith(callTarget(channel));
   });

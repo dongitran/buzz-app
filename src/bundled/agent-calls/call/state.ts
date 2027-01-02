@@ -87,6 +87,11 @@ export const isHere = (
 ): boolean =>
   state.where?.relay === relay && state.where?.channelId === channelId;
 
+/** Whether the call is with this agent in this channel. */
+export const isWith = (state: CallState, where: Where): boolean =>
+  isHere(state, where.relay, where.channelId) &&
+  state.where?.agent.pubkey === where.agent.pubkey;
+
 /** The one line that says what the agent does, while a call is on. */
 export function statusOf(state: CallState): string {
   const name = state.where?.agent.name ?? "The agent";

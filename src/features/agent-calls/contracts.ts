@@ -98,39 +98,69 @@ export type Place = Readonly<{
   agent: Readonly<{ pubkey: string; name: string }>;
   /** The account of the agent has no quota left until then. */
   rests_until?: number | undefined;
+  /** Only while a call with this agent goes on here, and who is in it. */
+  call?: Readonly<{ started: number; people: readonly string[] }> | undefined;
 }>;
-let places: readonly Place[] = [];
+const NOWHERE: readonly Place[] = [];
+let places = NOWHERE;
+let minutes: number | undefined;
+/** The places of one channel, made once for each answer: a view reads them
+ * through `useSyncExternalStore`, which needs the same list until something
+ * has changed. */
+let channels = new Map<string, readonly Place[]>();
 const listeners = new Set<() => void>();
-/** The window asks the service and keeps the answer here; the card of a call
- * reads it, because it offers `Join` only to those who may. */
-export function keepPlaces(next: readonly Place[]): void {
-  places = next;
-  for (const listener of listeners) listener();
-}
-export const placeOf = (
-  relay: string | undefined,
-  channel: string,
-): Place | undefined =>
-  places.find((place) => place.relay === relay && place.channel === channel);
-export function usePlace(
-  relay: string | undefined,
-  channel: string,
-): Place | undefined {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => placeOf(relay, channel),
-  );
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
-/** The panel of the call in a channel. Opening it with `join` joins at once. */
-export const callTarget = (channelId: string, join = false): string =>
-  `buzz://agent-call/${channelId}${join ? "?join=1" : ""}`;
+/** The window asks the service and keeps the answer here; the card of a call
+ * reads it, because it offers `Join` only to those who may. */
+export function keepPlaces(next: readonly Place[], minutesLeft?: number): void {
+  places = next;
+  minutes = minutesLeft;
+  channels = new Map();
+  for (const listener of listeners) listener();
+}
+
+/** Who can be called in a channel, each agent once. */
+export function placesOf(
+  relay: string | undefined,
+  channel: string,
+): readonly Place[] {
+  const key = `${relay} ${channel}`;
+  let found = channels.get(key);
+  if (!found) {
+    const here = new Map(
+      places
+        .filter((place) => place.relay === relay && place.channel === channel)
+        .map((place) => [place.agent.pubkey, place]),
+    );
+    found = here.size ? [...here.values()] : NOWHERE;
+    channels.set(key, found);
+  }
+  return found;
+}
+
+export function usePlaces(
+  relay: string | undefined,
+  channel: string,
+): readonly Place[] {
+  return useSyncExternalStore(subscribe, () => placesOf(relay, channel));
+}
+
+/** How many minutes of calls the person has left today, if known. */
+export function useMinutesLeft(): number | undefined {
+  return useSyncExternalStore(subscribe, () => minutes);
+}
+
+/** The panel of the call in a channel. A channel has one, whoever is called.
+ * Opening it with an `agent` joins that one at once. */
+export const callTarget = (channelId: string, agent?: string): string =>
+  `buzz://agent-call/${channelId}${agent ? `?agent=${agent}` : ""}`;
 export function parseCallTarget(
   target: string,
-): { channelId: string; join: boolean } | undefined {
+): { channelId: string; agent?: string | undefined } | undefined {
   let url: URL;
   try {
     url = new URL(target);
@@ -141,7 +171,8 @@ export function parseCallTarget(
   if (url.protocol !== "buzz:" || url.hostname !== "agent-call")
     return undefined;
   if (!UUID.test(channelId)) return undefined;
-  return { channelId, join: url.searchParams.get("join") === "1" };
+  const agent = pubkey.safeParse(url.searchParams.get("agent"));
+  return { channelId, ...(agent.success && { agent: agent.data }) };
 }
 
 /** What one page made of the board, for the agent. */

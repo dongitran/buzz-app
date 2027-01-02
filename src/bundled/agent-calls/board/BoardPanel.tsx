@@ -1,7 +1,7 @@
 /** The boards of any call, without joining it, also days later. The card of the
  * call says which call and which agent; nobody follows along or is told. */
 import { useMemo } from "react";
-import { placeOf, readCall } from "../../../features/agent-calls/contracts";
+import { placesOf, readCall } from "../../../features/agent-calls/contracts";
 import type { PanelProps } from "../../../features/panels/service";
 import { useProfiles, useRelayConnection } from "../../../features/relay/react";
 import type { RelayData } from "../../../features/relay/service";
@@ -49,7 +49,9 @@ function Boards({
   if (!call) return <NoCall thread={thread} />;
   const name =
     profiles.get(call.agent)?.name ||
-    placeOf(origin, channelId)?.agent.name ||
+    placesOf(origin, channelId).find(
+      (place) => place.agent.pubkey === call.agent,
+    )?.agent.name ||
     formatPublicKey(call.agent) ||
     "the agent";
   return (

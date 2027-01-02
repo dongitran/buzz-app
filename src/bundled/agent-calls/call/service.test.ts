@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { keepPlaces } from "../../../features/agent-calls/contracts";
 import examples from "./examples.json";
-import { AGENT, AGENT_IDENTITY, fakeCalls, STRANGER, WHERE } from "./testing";
+import {
+  AGENT,
+  AGENT_IDENTITY,
+  fakeCalls,
+  STRANGER,
+  TICKET,
+  WHERE,
+} from "./testing";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -19,7 +27,7 @@ describe("joining", () => {
   it("takes the microphone, asks for a ticket and goes in with it", async () => {
     const { calls, ask, room } = await inCall();
     expect(calls.snapshot().phase).toBe("live");
-    expect(ask).toHaveBeenCalledWith(WHERE.relay, WHERE.channelId);
+    expect(ask).toHaveBeenCalledWith(WHERE.relay, WHERE.channelId, undefined);
     expect(room.live.connect.mock.calls[0]?.[0]).toEqual({
       url: examples.web.join.url,
       token: examples.web.join.token,
@@ -105,6 +113,58 @@ describe("joining", () => {
     expect(calls.snapshot().heard).toBe(false);
     room.sound();
     expect(calls.snapshot().heard).toBe(true);
+  });
+});
+
+describe("whom to call", () => {
+  const DOT = { pubkey: "5".repeat(64), name: "Dot" };
+  const place = (agent: typeof AGENT) => ({
+    relay: WHERE.relay,
+    channel: WHERE.channelId,
+    agent,
+  });
+  afterEach(() => keepPlaces([]));
+
+  it("is named only where the channel has several agents", async () => {
+    keepPlaces([place(AGENT)]);
+    const alone = fakeCalls();
+    alone.calls.join(WHERE);
+    await settle();
+    expect(alone.ask.mock.calls[0]?.[2]).toBeUndefined();
+    keepPlaces([place(AGENT), place(DOT)]);
+    const among = fakeCalls();
+    among.calls.join(WHERE);
+    await settle();
+    expect(among.ask.mock.calls[0]?.[2]).toBe(AGENT.pubkey);
+  });
+
+  it("leaves the call that is on for another agent, not for the same", async () => {
+    keepPlaces([place(AGENT), place(DOT)]);
+    const { calls, ask, room } = await inCall();
+    calls.join(WHERE);
+    expect(room.joined.leave).not.toHaveBeenCalled();
+    ask.mockResolvedValue({ ...TICKET, agent: DOT });
+    calls.join({ ...WHERE, agent: DOT });
+    expect(room.joined.leave).toHaveBeenCalled();
+    await settle();
+    expect(ask).toHaveBeenLastCalledWith(
+      WHERE.relay,
+      WHERE.channelId,
+      DOT.pubkey,
+    );
+    expect(calls.snapshot()).toMatchObject({
+      phase: "live",
+      where: { agent: DOT },
+    });
+  });
+
+  it("is never somebody else than the one who was called", async () => {
+    const { calls, room } = fakeCalls({ ...TICKET, agent: DOT });
+    calls.join(WHERE);
+    await settle();
+    expect(calls.snapshot().phase).toBe("failed");
+    expect(calls.snapshot().message).toMatch(/Bee can't be called/);
+    expect(room.live.connect).not.toHaveBeenCalled();
   });
 });
 

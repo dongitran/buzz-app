@@ -11,7 +11,10 @@ export const AGENT = examples.web.join.agent;
 export const YOU = examples.web.join.identity;
 export const AGENT_IDENTITY = `${AGENT.pubkey}:${"2".repeat(32)}`;
 export const STRANGER = `${"3".repeat(64)}:${"4".repeat(32)}`;
-export const TICKET: Answer = { ok: true, ...examples.web.join };
+export const TICKET: Extract<Answer, { ok: true }> = {
+  ok: true,
+  ...examples.web.join,
+};
 export const WHERE: Where = {
   viewer: YOU.split(":")[0] ?? "",
   relay: examples.web.join_request.relay,
@@ -83,7 +86,11 @@ export type FakeRoom = ReturnType<typeof fakeRoom>;
 export function fakeCalls(answer: Answer = TICKET) {
   const room = fakeRoom();
   const ask = vi.fn(
-    async (_relay: string, _channel: string): Promise<Answer> => answer,
+    async (
+      _relay: string,
+      _channel: string,
+      _agent?: string,
+    ): Promise<Answer> => answer,
   );
   return { room, ask, calls: new Calls(room.live, ask) };
 }

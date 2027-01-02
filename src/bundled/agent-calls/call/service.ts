@@ -1,6 +1,9 @@
 /** The one call of this page. It belongs to the plugin and not to the panel, so
  * closing the panel or reading another channel does not end it. */
-import type { BoardShown } from "../../../features/agent-calls/contracts";
+import {
+  type BoardShown,
+  placesOf,
+} from "../../../features/agent-calls/contracts";
 import { keepAwake } from "./awake";
 import { applyReport, readReport } from "./events";
 import type { Agent, Answer, Ticket } from "./host";
@@ -17,8 +20,8 @@ import {
 import {
   agentIn,
   IDLE,
-  isHere,
   isOn,
+  isWith,
   upsert,
   type CallState,
   type Where,
@@ -35,7 +38,7 @@ const ELSEWHERE = "You joined from another tab or device.";
 const NO_CONNECTION =
   "The call couldn't connect. Check your network, then press Join.";
 
-type Ask = (relay: string, channel: string) => Promise<Answer>;
+type Ask = (relay: string, channel: string, agent?: string) => Promise<Answer>;
 
 export class Calls {
   private state: CallState = IDLE;
@@ -43,6 +46,9 @@ export class Calls {
   /** Moves on whenever a call starts or ends, so that what an earlier one
    * still delivers is thrown away. */
   private attempt = 0;
+  /** The agent that a ticket is asked for by name. A service with one agent in
+   * a channel refuses the field, so it is set only where there are several. */
+  private named: string | undefined;
   private timers: ReturnType<typeof setTimeout>[] = [];
   private joined: Joined | undefined;
   private microphone: Microphone | undefined;
@@ -74,11 +80,13 @@ export class Calls {
   }
 
   /** Call this inside the click: the browser then lets the call be heard. A
-   * second press while the same call starts or goes on changes nothing. */
+   * second press while the same call starts or goes on changes nothing; a call
+   * with another agent, in this channel too, replaces it. */
   join(where: Where): void {
-    if (isOn(this.state) && isHere(this.state, where.relay, where.channelId))
-      return;
+    if (isOn(this.state) && isWith(this.state, where)) return;
     this.release();
+    const several = placesOf(where.relay, where.channelId).length > 1;
+    this.named = several ? where.agent.pubkey : undefined;
     const attempt = this.attempt;
     const speaker = this.live.speaker();
     this.speaker = speaker;
@@ -115,15 +123,16 @@ export class Calls {
     speaker: Speaker,
   ): Promise<void> {
     for (let turn = 0; turn < 2; turn++) {
-      const answer = await this.ask(where.relay, where.channelId).catch(
-        () => ({ ok: false, error: "offline" }) as const,
-      );
+      const answer = await this.ask(
+        where.relay,
+        where.channelId,
+        this.named,
+      ).catch(() => ({ ok: false, error: "offline" }) as const);
       if (attempt !== this.attempt) return;
-      if (!answer.ok)
-        return this.finish(
-          "failed",
-          refusalWords(answer.error, where.agent.name),
-        );
+      if (!answer.ok) return this.refused(where, answer.error);
+      // Nobody may end up talking with another agent than the one they called.
+      if (answer.agent.pubkey !== where.agent.pubkey)
+        return this.refused(where, "no_agent_here");
       try {
         const joined = await this.live.connect(
           { url: answer.url, token: answer.token, agent: answer.agent.pubkey },
@@ -138,6 +147,10 @@ export class Calls {
       }
     }
     this.finish("failed", NO_CONNECTION);
+  }
+
+  private refused(where: Where, code: string): void {
+    this.finish("failed", refusalWords(code, where.agent.name));
   }
 
   private entered(ticket: Ticket, joined: Joined): void {

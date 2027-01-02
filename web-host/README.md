@@ -84,12 +84,19 @@ who may not call gets an empty list, not an error.
   "minutes_left": 60 }
 ```
 
-`relay` is the community's origin without a trailing slash. `rests_until`, in
-seconds, is only there while the agent cannot answer; the page says until when
-and offers no call.
+An entry is one agent in one channel, so a channel with several agents has
+several entries, and the answer has at most 100. `relay` is the community's
+origin without a trailing slash. `rests_until`, in seconds, is only there while
+the agent cannot answer; the page says until when and offers no call to it.
+While a call with the agent goes on, an entry may also say so with
+`"call": { "started": 1798790400, "people": ["<64 hex>"] }`, and the page says
+who is in it. `minutes_left` is how long this person may still talk today.
 
 `POST __buzz-voice/v1/join` with `{"relay": "…", "channel": "…"}` answers with a
-ticket for a [LiveKit](https://livekit.io) room, which the service has made:
+ticket for a [LiveKit](https://livekit.io) room, which the service has made.
+Where the channel has several entries, the body also names the one that is
+wanted, as `"agent": "<64 hex>"`; where it has one, the field is left out, and a
+service that knows only one agent for a channel can stay as it is:
 
 ```json
 { "call": "<uuid>", "room": "<name>", "identity": "<pubkey>:<32 hex>",

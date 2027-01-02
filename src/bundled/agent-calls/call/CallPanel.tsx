@@ -4,7 +4,7 @@ import {
   callTarget,
   type Place,
   parseCallTarget,
-  usePlace,
+  usePlaces,
 } from "../../../features/agent-calls/contracts";
 import type { PanelProps } from "../../../features/panels/service";
 import { useRelayConnection } from "../../../features/relay/react";
@@ -88,19 +88,26 @@ export function CallPanel(props: Props) {
   const channelId = wanted?.channelId ?? "";
   const connection = useRelayConnection(relay);
   const state = useSyncExternalStore(calls.subscribe, calls.snapshot);
-  const place = usePlace(connection.origin, channelId);
-  const rest = useRest(place?.rests_until);
-  const name = props.channelContext?.channelName;
-  const where = useWhere(connection, channelId, place, name);
-  // An agent whose account rests can't answer: no call is offered.
-  const callable = rest ? undefined : where;
-  useJoinOnOpen(calls, wanted?.join ? callable : undefined, context);
+  const places = usePlaces(connection.origin, channelId);
   const here = isHere(
     state,
     connection.origin ?? state.where?.relay,
     channelId,
   );
-  const agent = (here ? state.where?.agent : undefined) ?? place?.agent;
+  const placeOfAgent = (pubkey: string | undefined) =>
+    places.find((place) => place.agent.pubkey === pubkey);
+  const called = here ? state.where?.agent : undefined;
+  const place = called ? placeOfAgent(called.pubkey) : places[0];
+  const opened = placeOfAgent(wanted?.agent);
+  const rest = useRest(place?.rests_until);
+  const name = props.channelContext?.channelName;
+  const where = useWhere(connection, channelId, place, name);
+  // An agent whose account rests can't answer: no call is offered.
+  const callable = rest ? undefined : where;
+  const asked = useWhere(connection, channelId, opened, name);
+  const openedRests = useRest(opened?.rests_until);
+  useJoinOnOpen(calls, openedRests ? undefined : asked, context);
+  const agent = called ?? place?.agent;
   const leave = () => {
     calls.leave();
     focusBack.to(channelId);

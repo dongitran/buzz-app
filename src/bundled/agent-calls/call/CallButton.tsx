@@ -1,6 +1,6 @@
 /** `Call {agent}` in the header of a channel where the person can call one. */
 import { useEffect, useSyncExternalStore } from "react";
-import { callTarget, usePlace } from "../../../features/agent-calls/contracts";
+import { callTarget, usePlaces } from "../../../features/agent-calls/contracts";
 import type { ChannelLauncherProps } from "../../../features/panels/service";
 import { splitPartition } from "../../../features/relay/partition";
 import { PhoneIcon } from "../../../shared/design-system/icons";
@@ -21,7 +21,7 @@ export function CallButton(props: Props) {
   const { calls, places, focusBack, context, pressed } = props;
   const relay = splitPartition(context.scope)?.communityOrigin;
   const { channelId, channelName, viewer } = context;
-  const place = usePlace(relay, channelId);
+  const [place] = usePlaces(relay, channelId);
   const state = useSyncExternalStore(calls.subscribe, calls.snapshot);
   const rest = useRest(place?.rests_until);
   const button = useFocusTarget(focusBack, channelId, !!place);
