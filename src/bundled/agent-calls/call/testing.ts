@@ -44,6 +44,8 @@ function fakeMicrophone() {
     record: vi.fn(),
     keeps: vi.fn(() => 0),
     discard: vi.fn(),
+    hold: vi.fn(),
+    resume: vi.fn(),
     setMuted: vi.fn(async (next: boolean) => {
       muted = next;
     }),
