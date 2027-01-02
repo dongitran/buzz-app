@@ -120,18 +120,15 @@ async function startAgent(browser, url, room, identity) {
         const [person] = window.agent.room.remoteParticipants.values();
         return person?.getTrackPublication("microphone")?.isMuted;
       }),
-    /** Sends the person what the gate sends of words that it left out. */
-    leaveOut: (id, text) =>
-      inRoom(
-        async (event) => {
-          const { localParticipant, remoteParticipants } = window.agent.room;
-          await localParticipant.sendText(JSON.stringify(event), {
-            topic: "meeting.events",
-            destinationIdentities: [...remoteParticipants.keys()],
-          });
-        },
-        { type: "left_out", id, text },
-      ),
+    /** Sends the person one of the messages of section 5 of the contract. */
+    send: (event) =>
+      inRoom(async (said) => {
+        const { localParticipant, remoteParticipants } = window.agent.room;
+        await localParticipant.sendText(JSON.stringify(said), {
+          topic: "meeting.events",
+          destinationIdentities: [...remoteParticipants.keys()],
+        });
+      }, event),
   };
 }
 
