@@ -22,13 +22,16 @@ export function fitScale(place: Size, drawing: Size): number {
   return Math.max(SMALLEST, all);
 }
 
-/** The room inside the padding of the place. */
+/** The room inside the padding of the place, less a pixel: sizes are rounded,
+ * and a drawing a fraction too large would bring scrollbars that come and go. */
 function roomIn(place: HTMLElement): Size {
   const style = getComputedStyle(place);
   const px = (value: string) => Number.parseFloat(value) || 0;
+  const across = px(style.paddingLeft) + px(style.paddingRight);
+  const down = px(style.paddingTop) + px(style.paddingBottom);
   return {
-    width: place.clientWidth - px(style.paddingLeft) - px(style.paddingRight),
-    height: place.clientHeight - px(style.paddingTop) - px(style.paddingBottom),
+    width: place.clientWidth - across - 1,
+    height: place.clientHeight - down - 1,
   };
 }
 
@@ -38,7 +41,7 @@ function fitDiagram(picture: SVGElement, room: Size): void {
   const height = Number(picture.getAttribute("height"));
   if (!width || !height) return;
   picture.style.maxWidth = "none";
-  picture.style.width = `${width * fitScale(room, { width, height })}px`;
+  picture.style.width = `${Math.floor(width * fitScale(room, { width, height }))}px`;
 }
 
 /** A table or a chart is measured as it lies there, and shrunk as a whole. */
@@ -57,7 +60,8 @@ function fitInto(place: HTMLElement): void {
   else fitBlock(block, roomIn(place));
 }
 
-/** Fits again after each drawing, and when its place changes. */
+/** Fits again after each drawing, when its place changes, and when the
+ * drawing makes itself anew, as a diagram does at another width. */
 export function useFit(
   surface: RefObject<HTMLDivElement | null>,
   onScreen: OnScreen | undefined,
@@ -67,9 +71,16 @@ export function useFit(
     const place = surface.current;
     if (!fit || !onScreen || !place) return;
     fitInto(place);
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => fitInto(place));
-    observer.observe(place);
-    return () => observer.disconnect();
+    // Fitting changes styles only, so neither of the two calls itself.
+    const redrawn = new MutationObserver(() => fitInto(place));
+    redrawn.observe(place, { childList: true, subtree: true });
+    if (typeof ResizeObserver === "undefined")
+      return () => redrawn.disconnect();
+    const resized = new ResizeObserver(() => fitInto(place));
+    resized.observe(place);
+    return () => {
+      redrawn.disconnect();
+      resized.disconnect();
+    };
   }, [surface, onScreen, fit]);
 }

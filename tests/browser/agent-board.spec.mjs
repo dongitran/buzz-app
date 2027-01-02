@@ -98,6 +98,9 @@ test.describe("The board of a call", () => {
     // Without being fitted, the last boxes would be below the edge.
     await expect(picture.getByText("Step 5")).toBeInViewport({ ratio: 1 });
     await expect(picture.getByText("Step 1")).toBeInViewport({ ratio: 1 });
+    // The diagram makes itself anew at another width.
+    await page.setViewportSize({ width: 360, height: 500 });
+    await expect(picture.getByText("Step 5")).toBeInViewport({ ratio: 1 });
   });
 
   test("User can follow the agent on a diagram too large to fit", async ({
