@@ -195,3 +195,12 @@
   border-radius: var(--radius-pill);
   color: var(--text-standard);
 }
+/* A long name would push the top bar, and the page with it, past a phone. */
+.capsuleName {
+  display: inline-block;
+  max-inline-size: 28vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
