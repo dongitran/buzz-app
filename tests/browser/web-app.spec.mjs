@@ -1,5 +1,6 @@
 // The web build as a person uses it: the built page, `web-host/` and a relay,
 // with no desktop host and no development broker.
+import { chromium } from "@playwright/test";
 import { generateSecretKey, getPublicKey, nip19 } from "nostr-tools";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,8 +10,9 @@ import {
   gripTipKey,
   sidebarTourKey,
 } from "../../src/bundled/channels/seen-keys.ts";
-import { expect, test as base } from "./playwright-test.mjs";
+import { expect, stopRoutes, test as base } from "./playwright-test.mjs";
 import { build, preview } from "./vite-server.mjs";
+import { hasLiveKit, serveCalls, startLiveKit } from "./web-call.mjs";
 import { createWebRelay } from "./web-relay.mjs";
 
 const RELAY = "https://relay.example.org";
@@ -39,20 +41,24 @@ const test = base.extend({
     await use(generateSecretKey());
   },
   relay: async ({ context, secret }, use) => {
-    // The sidebar tour and grip tip open over conversations, so these journeys
-    // start as someone who has seen them.
-    await context.addInitScript(
-      ({ viewer, keys }) => {
-        for (const key of keys)
-          localStorage.setItem(`buzz.seen.v1:${viewer}:${key}`, "1");
-      },
-      { viewer: getPublicKey(secret), keys: [sidebarTourKey, gripTipKey] },
-    );
-    const relay = createWebRelay(RELAY, secret);
-    await relay.serve(context);
-    await use(relay);
+    await use(await serveRelay(context, secret));
   },
 });
+
+async function serveRelay(context, secret) {
+  // The sidebar tour and grip tip open over conversations, so these journeys
+  // start as someone who has seen them.
+  await context.addInitScript(
+    ({ viewer, keys }) => {
+      for (const key of keys)
+        localStorage.setItem(`buzz.seen.v1:${viewer}:${key}`, "1");
+    },
+    { viewer: getPublicKey(secret), keys: [sidebarTourKey, gripTipKey] },
+  );
+  const relay = createWebRelay(RELAY, secret);
+  await relay.serve(context);
+  return relay;
+}
 
 async function signIn(page, site, secret) {
   await page.goto(site);
@@ -154,6 +160,51 @@ test.describe("Cards and boards of calls", () => {
     await expect(live).toHaveCount(0);
   });
 
+  test("User can see what an earlier call was about", async ({
+    page,
+    site,
+    secret,
+    relay,
+  }) => {
+    const { bee, card, payload } = await startCall({
+      page,
+      site,
+      secret,
+      relay,
+    });
+    const transcript = bee.post(
+      "voice-transcript",
+      { call: CALL, agent: bee.pubkey, part: 1 },
+      "**Web Tester** 14:03 · Draw the sign-in page",
+      card,
+    );
+    bee.edit(
+      card,
+      "voice-call",
+      {
+        ...payload,
+        state: "ended",
+        ended: payload.started + 720,
+        turns: 2,
+        topic: "The sign-in page",
+        recap: "A session lasts 30 days.",
+        open: ["Sign in with a code as well?"],
+        transcript,
+      },
+      "Call with Bee, ended",
+    );
+    const earlier = page.getByRole("article", {
+      name: /^Call with Bee ended after 12 minutes, with Web Tester\. About: The sign-in page$/,
+    });
+    await expect(earlier.getByText("The sign-in page")).toBeVisible();
+    await expect(earlier.getByText("A session lasts 30 days.")).toBeVisible();
+    await expect(earlier.getByRole("list", { name: "Still open" })).toHaveText(
+      "Sign in with a code as well?",
+    );
+    await earlier.getByRole("button", { name: "Transcript" }).click();
+    await expect(page.getByText("Draw the sign-in page")).toBeVisible();
+  });
+
   test("User can open the board of a call and see the diagram change", async ({
     page,
     site,
@@ -188,6 +239,127 @@ test.describe("Cards and boards of calls", () => {
     );
     await expect(picture).toContainText("Welcome");
     await expect(picture).toContainText("Open the page");
+  });
+});
+
+/** Journeys in a call. They bring a browser of their own, with a stand-in for
+ * the microphone, and talk to a LiveKit on this machine. */
+const calling = test.extend({
+  liveKit: [
+    async ({ browserName: _browser }, use) => {
+      const server = await startLiveKit();
+      await use(server);
+      server.stop();
+    },
+    { scope: "worker" },
+  ],
+  caller: async ({ site, secret, liveKit }, use) => {
+    const browser = await chromium.launch({
+      args: [
+        "--use-fake-device-for-media-stream",
+        "--use-fake-ui-for-media-stream",
+      ],
+    });
+    // The page's policy allows no address without TLS, as the LiveKit here is.
+    const context = await browser.newContext({
+      bypassCSP: true,
+      permissions: ["microphone"],
+      viewport: { width: 1440, height: 950 },
+      locale: "en-US",
+      reducedMotion: "reduce",
+      serviceWorkers: "block",
+    });
+    const relay = await serveRelay(context, secret);
+    const page = await context.newPage();
+    // How many bytes the page has recorded, before the library is loaded.
+    await page.addInitScript(() => {
+      window.recorded = 0;
+      window.MediaRecorder = class extends MediaRecorder {
+        constructor(...given) {
+          super(...given);
+          this.addEventListener("dataavailable", ({ data }) => {
+            window.recorded += data.size;
+          });
+        }
+      };
+    });
+    /** Signs in, opens the channel and presses `Call Bee`. */
+    const call = async ({ held = false } = {}) => {
+      const bee = relay.agent("Bee");
+      const service = await serveCalls(browser, context, {
+        url: liveKit.url,
+        relay: RELAY,
+        channel: relay.channel,
+        pubkey: bee.pubkey,
+        viewer: getPublicKey(secret),
+        held,
+      });
+      await signIn(page, site, secret);
+      await joinCommunity(page);
+      await page
+        .getByRole("button", { name: /^general/ })
+        .first()
+        .click();
+      await page
+        .getByRole("button", { name: "Call an agent", exact: true })
+        .click();
+      await page.getByRole("button", { name: "Call Bee" }).click();
+      const panel = page.getByRole("region", { name: "Call with Bee" });
+      const status = panel.getByRole("status").first();
+      const recorded = () => page.evaluate(() => window.recorded);
+      return { ...service, panel, recorded, status };
+    };
+    await use(call);
+    await stopRoutes(context);
+    await browser.close();
+  },
+});
+
+calling.describe("A call", () => {
+  calling.skip(
+    ({ browserName }) => browserName !== "chromium",
+    "Chromium brings a stand-in microphone, and Linux WebKit cannot record",
+  );
+  calling.skip(
+    () => !process.env.CI && !hasLiveKit(),
+    "needs livekit-server on the PATH",
+  );
+
+  calling(
+    "User can speak while the call still connects",
+    async ({ caller }) => {
+      const { agent, answer, recorded, status } = await caller({ held: true });
+      await expect(status).toHaveText("Go ahead and talk, connecting…");
+      await expect.poll(recorded).toBeGreaterThan(8_000);
+      answer();
+      await expect(status).toHaveText("Bee is listening");
+      // What was said in the meantime has reached the agent.
+      await expect.poll(agent.early).toBeGreaterThan(8_000);
+    },
+  );
+
+  calling("User can see that the microphone is off", async ({ caller }) => {
+    const { agent, panel, status } = await caller();
+    await expect(status).toHaveText("Bee is listening");
+    await panel.getByRole("button", { name: "Mute", exact: true }).click();
+    await expect(status).toHaveText("You're muted");
+    await expect.poll(agent.microphoneMuted).toBe(true);
+    await panel.getByRole("button", { name: "Unmute" }).click();
+    await expect(status).toHaveText("Bee is listening");
+  });
+
+  calling("User can ask with words that were left out", async ({ caller }) => {
+    const { agent, panel, status } = await caller();
+    await expect(status).toHaveText("Bee is listening");
+    await agent.leaveOut("l1", "Is the shop open today?");
+    const words = panel.getByText("Is the shop open today?");
+    await expect(words).toBeVisible();
+    const ask = panel.getByRole("button", { name: "Ask Bee this" });
+    await ask.click();
+    await expect.poll(agent.asked).toEqual(["l1"]);
+    await expect(ask).toHaveCount(0);
+    // They stand with what was said, as anything that was asked.
+    await expect(words).toBeVisible();
   });
 });
 
