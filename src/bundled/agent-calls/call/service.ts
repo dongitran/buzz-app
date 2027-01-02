@@ -226,20 +226,31 @@ export class Calls {
       if (answer.agent.pubkey !== where.agent.pubkey)
         return this.refused(where, "no_agent_here");
       this.keep(microphone, turn);
-      try {
-        const joined = await this.live.connect(
-          { url: answer.url, token: answer.token, agent: answer.agent.pubkey },
-          microphone,
-          speaker,
-          this.listenerFor(attempt, answer.agent),
-        );
-        if (attempt !== this.attempt) return void joined.leave();
-        return this.entered(answer, joined);
-      } catch {
-        if (attempt !== this.attempt) return;
-      }
+      if (await this.goIn(attempt, answer, microphone, speaker)) return;
     }
     this.finish("failed", NO_CONNECTION);
+  }
+
+  /** Whether nothing is left to try: the call is entered, or no longer wanted. */
+  private async goIn(
+    attempt: number,
+    ticket: Ticket,
+    microphone: Microphone,
+    speaker: Speaker,
+  ): Promise<boolean> {
+    try {
+      const joined = await this.live.connect(
+        { url: ticket.url, token: ticket.token, agent: ticket.agent.pubkey },
+        microphone,
+        speaker,
+        this.listenerFor(attempt, ticket.agent),
+      );
+      if (attempt !== this.attempt) void joined.leave();
+      else this.entered(ticket, joined);
+      return true;
+    } catch {
+      return attempt !== this.attempt;
+    }
   }
 
   /** The last try waits as long as the library does, and keeps nothing. */
